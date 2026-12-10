@@ -16,6 +16,20 @@
       height: 100vh;
       height: 100dvh;
     }
+    .back {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: rgba(4, 14, 16, 0.6);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 14px;
+      text-decoration: none;
+    }
+    .back:hover {
+      background: rgba(4, 14, 16, 0.85);
+    }
     .info {
       position: fixed;
       bottom: 20px;
@@ -28,6 +42,7 @@
 </head>
 <body>
   <canvas id="canvas"></canvas>
+  <a href="/" class="back">← Back</a>
   <div class="info">Genuary 2026 Day 26: Recursive Grids</div>
   <script src="render.js"></script>
   <script src="sketch.js"></script>

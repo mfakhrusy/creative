@@ -37,7 +37,7 @@ const PIECES = {
   // comes just before the first frame.
   'recursive-grid': {
     size: [720, 480], fps: 30, frames: 360, quality: 26,
-    hide: '.info { display: none }',
+    hide: '.info, .back { display: none }',
     setup: () => {
       window.start = 1;
       // A second canvas on top of the real one, for the dissolve.
