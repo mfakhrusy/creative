@@ -33,12 +33,36 @@ const PIECES = {
     },
   },
 
-  // The zoom repeats every 125 frames (1 / ZOOM_SPEED), so 125 frames loop cleanly.
+  // This one never repeats, so the last second dissolves into the second that
+  // comes just before the first frame.
   'recursive-grid': {
-    size: [960, 640], fps: 60, frames: 125, quality: 30,
+    size: [720, 480], fps: 30, frames: 360, quality: 26,
     hide: '.info { display: none }',
-    setup: () => { for (let i = 0; i < 249; i++) nextFrame(0); },
-    draw: () => nextFrame(0),
+    setup: () => {
+      window.start = 1;
+      // A second canvas on top of the real one, for the dissolve.
+      window.copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.style.cssText = 'position: fixed; inset: 0; opacity: 0';
+      document.body.append(copy);
+    },
+    draw: i => {
+      // The page blends each frame with the ones before it, so draw those too.
+      const drawFrame = n => {
+        for (let before = 24; before >= 0; before--) {
+          zoom = start + (n / 30 - before / 60) / SECONDS_PER_DOUBLING;
+          draw();
+        }
+      };
+      const dissolve = Math.max(0, (i - 330) / 30);
+      if (dissolve > 0) {
+        drawFrame(i - 360);
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+      }
+      copy.style.opacity = dissolve;
+      drawFrame(i);
+    },
   },
 
   // One full 20 second turn. The walls facing the viewer fade out, or they
