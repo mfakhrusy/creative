@@ -1,9 +1,19 @@
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 
-const SIZE = Math.min(window.innerWidth, window.innerHeight) - 40;
-canvas.width = SIZE;
-canvas.height = SIZE;
+let width, height;
+let size; // the longer side, so the biggest cells always reach past the edges
+
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+  size = Math.max(width, height);
+  ctx.fillStyle = 'rgb(4, 6, 14)';
+  ctx.fillRect(0, 0, width, height);
+}
+
+window.addEventListener('resize', resize);
+resize();
 
 let time = 0;
 const ZOOM_SPEED = 0.008;
@@ -15,13 +25,13 @@ function drawInfiniteGrid() {
   
   // Draw many grid levels for deep recursion
   for (let level = -8; level <= 4; level++) {
-    const baseSize = SIZE * Math.pow(2, level);
+    const baseSize = size * Math.pow(2, level);
     const cellSize = baseSize / zoomMultiplier;
     
-    if (cellSize < 0.3 || cellSize > SIZE * 3) continue;
+    if (cellSize < 0.3 || cellSize > size * 3) continue;
     
     // Alpha: fade out cells smoothly at both boundaries using smooth easing
-    const ratio = cellSize / SIZE;
+    const ratio = cellSize / size;
     let alpha;
     
     // Use smoothstep for gradual fade transitions
@@ -44,34 +54,34 @@ function drawInfiniteGrid() {
     ctx.lineWidth = Math.max(0.5, Math.min(2.5, ratio * 3));
     
     // Draw grid centered on canvas
-    const offsetX = (SIZE / 2) % cellSize;
-    const offsetY = (SIZE / 2) % cellSize;
+    const offsetX = (width / 2) % cellSize;
+    const offsetY = (height / 2) % cellSize;
     
     // Vertical lines
-    for (let x = offsetX; x <= SIZE; x += cellSize) {
+    for (let x = offsetX; x <= width; x += cellSize) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, SIZE);
+      ctx.lineTo(x, height);
       ctx.stroke();
     }
     for (let x = offsetX - cellSize; x >= 0; x -= cellSize) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, SIZE);
+      ctx.lineTo(x, height);
       ctx.stroke();
     }
     
     // Horizontal lines
-    for (let y = offsetY; y <= SIZE; y += cellSize) {
+    for (let y = offsetY; y <= height; y += cellSize) {
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(SIZE, y);
+      ctx.lineTo(width, y);
       ctx.stroke();
     }
     for (let y = offsetY - cellSize; y >= 0; y -= cellSize) {
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(SIZE, y);
+      ctx.lineTo(width, y);
       ctx.stroke();
     }
   }
@@ -79,7 +89,7 @@ function drawInfiniteGrid() {
 
 function animate() {
   ctx.fillStyle = 'rgba(4, 6, 14, 0.12)';
-  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillRect(0, 0, width, height);
   
   time += ZOOM_SPEED;
   
