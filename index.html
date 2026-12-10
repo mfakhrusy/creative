@@ -59,11 +59,29 @@
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
     }
     
-    .project-image {
-      width: 100%;
+    .project-media {
+      position: relative;
       height: 200px;
-      object-fit: cover;
       background: #222;
+    }
+    
+    .project-image,
+    .project-video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    .project-video {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    .project-video.playing {
+      opacity: 1;
     }
     
     .project-info {
@@ -115,7 +133,7 @@
         gap: 20px;
       }
       
-      .project-image {
+      .project-media {
         height: 160px;
       }
     }
@@ -129,28 +147,40 @@
   
   <main class="gallery">
     <a href="./open-to-work/" class="project">
-      <img src="./open-to-work/image.png" alt="Open To Work" class="project-image">
+      <div class="project-media">
+        <img src="./open-to-work/image.png" alt="Open To Work" class="project-image">
+        <video src="./open-to-work/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      </div>
       <div class="project-info">
         <h2 class="project-title">Open To Work</h2>
         <p class="project-desc">Lego-dropping animation that constructs "OPEN TO WORK" letter by letter</p>
       </div>
     </a>
     <a href="./recursive-grid/" class="project">
-      <img src="./recursive-grid/image.png" alt="Recursive Grid" class="project-image">
+      <div class="project-media">
+        <img src="./recursive-grid/image.png" alt="Recursive Grid" class="project-image">
+        <video src="./recursive-grid/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      </div>
       <div class="project-info">
         <h2 class="project-title">Recursive Grid</h2>
         <p class="project-desc">This is my first try on exploring generative art, it's quiet fun but very hard to get it perfect!</p>
       </div>
     </a>
     <a href="./rotating-3d-room/" class="project">
-      <img src="./rotating-3d-room/image.png" alt="Rotating 3D Room" class="project-image">
+      <div class="project-media">
+        <img src="./rotating-3d-room/image.png" alt="Rotating 3D Room" class="project-image">
+        <video src="./rotating-3d-room/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      </div>
       <div class="project-info">
         <h2 class="project-title">Rotating 3D Room</h2>
         <p class="project-desc">Rotating 3D cube, inside of a rotating 3D room.</p>
       </div>
     </a>
     <a href="./flooding-maze/" class="project">
-      <img src="./flooding-maze/image.png" alt="Flooding Maze" class="project-image">
+      <div class="project-media">
+        <img src="./flooding-maze/image.png" alt="Flooding Maze" class="project-image">
+        <video src="./flooding-maze/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      </div>
       <div class="project-info">
         <h2 class="project-title">Flooding Maze</h2>
         <p class="project-desc">Water simulated with SPH floods a maze. Turn the maze and watch it slosh around.</p>
@@ -162,6 +192,31 @@
     const host = window.location.hostname;
     const mainSite = host.includes('fakhrusy.com') ? 'fakhrusy.com' : 'fahru.me';
     document.getElementById('footer').innerHTML = `<a href="https://${mainSite}">${mainSite}</a>`;
+
+    // Hovering a card (or reaching it with the keyboard) plays a clip of the piece over its image.
+    document.querySelectorAll('.project').forEach(card => {
+      const video = card.querySelector('.project-video');
+      let active = false;
+
+      const play = () => {
+        if (active) return;
+        active = true;
+        video.currentTime = 0;
+        video.play().catch(() => {}); // leaving early cancels play(), which is fine
+      };
+      const stop = () => {
+        active = false;
+        video.pause();
+        video.classList.remove('playing');
+      };
+
+      // Show the clip only once it is really running, so a slow download never shows a blank card.
+      video.addEventListener('playing', () => video.classList.toggle('playing', active));
+      card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') play(); });
+      card.addEventListener('pointerleave', stop);
+      card.addEventListener('focus', () => { if (card.matches(':focus-visible')) play(); });
+      card.addEventListener('blur', stop);
+    });
   </script>
 </body>
 </html>
