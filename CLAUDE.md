@@ -1,0 +1,17 @@
+# Creative
+
+A gallery of creative coding pieces: plain HTML, CSS and JavaScript with no build step. Each piece has its own folder, and its card is in the root `index.html`.
+
+## Keep the hover recordings up to date
+
+Hovering a card plays `<piece>/preview.mp4`, a recording of the real piece. It does not update by itself.
+
+**Whenever you change how a piece looks or moves, re-record its clip in the same piece of work, before committing or deploying:**
+
+1. Have `npm run dev` running (port 8010). Run `npm install` first if `node_modules` is missing.
+2. Run `npm run record -- <piece>`, for example `npm run record -- recursive-grid`.
+3. Look at some frames of the new clip, and check that it still loops well.
+
+If the change affects timing, class names or variables that `record-previews.js` relies on, update the piece's entry there too. For a new gallery piece, add an entry there and a `<video>` to its card, like the other cards.
+
+Changes that don't show in the clip (captions, buttons, comments) don't need a new recording.
