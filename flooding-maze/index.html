@@ -4,62 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Flooding Maze</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { 
-      background: #0a0a0f; 
-      display: flex; 
-      flex-direction: column;
-      justify-content: center; 
-      align-items: center; 
-      min-height: 100vh;
-      font-family: system-ui, sans-serif;
-      gap: 20px;
-    }
-    .controls {
-      display: flex;
-      gap: 10px;
-    }
-    button {
-      background: #1a1a2e;
-      color: #fff;
-      border: 1px solid #333;
-      padding: 10px 20px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 14px;
-      transition: background 0.2s, border-color 0.2s;
-    }
-    button:hover {
-      background: #2a2a4e;
-      border-color: #555;
-    }
-    #mazeContainer {
-      cursor: grab;
-    }
-    #mazeContainer.dragging {
-      cursor: grabbing;
-    }
-    canvas { 
-      display: block;
-    }
-    .info {
-      position: fixed;
-      bottom: 20px;
-      left: 20px;
-      color: #666;
-      font-size: 12px;
-    }
-  </style>
+  <meta name="description" content="Pour simulated water through a maze, and turn the maze while it floods.">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <canvas id="water"></canvas>
+  <canvas id="walls" tabindex="0" aria-label="A maze filling with water. Drag, or use the left and right arrow keys, to turn it."></canvas>
+
+  <a href="/" class="back">← Back</a>
+
   <div class="controls">
-    <button id="regenerateBtn">Regenerate Maze</button>
+    <p id="hint">Drag to turn the maze, scroll to zoom</p>
+    <div class="views" role="group" aria-label="View">
+      <button data-view="water" aria-pressed="true">Water</button>
+      <button data-view="particles" aria-pressed="false">Particles</button>
+      <button data-view="speed" aria-pressed="false">Speed</button>
+      <button data-view="pressure" aria-pressed="false">Pressure</button>
+      <button data-view="vortex" aria-pressed="false">Vortex</button>
+    </div>
+    <div class="actions">
+      <button id="tap">Stop water</button>
+      <button id="regenerate">New maze</button>
+    </div>
   </div>
-  <div id="mazeContainer">
-    <canvas id="mazeCanvas"></canvas>
-  </div>
-  <div class="info">Drag to move the maze • Flooding Maze</div>
+
   <script src="maze.js"></script>
+  <script src="fluid.js"></script>
+  <script src="render.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>

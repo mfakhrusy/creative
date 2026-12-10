@@ -1,526 +1,147 @@
-const container = document.getElementById('mazeContainer');
-const canvas = document.getElementById('mazeCanvas');
-const ctx = canvas.getContext('2d');
-const regenerateBtn = document.getElementById('regenerateBtn');
+// The maze: a grid of cells, each remembering which of its four sides have walls.
+// A margin of open cells surrounds it, so water can spill out and fall away.
+// The second half of the file answers the questions the water solver asks.
+
+const LEFT = 1, RIGHT = 2, TOP = 4, BOTTOM = 8;   // one bit each, so a cell is one number
 
 const CELL_SIZE = 30;
-const WALL_THICKNESS = 2;
-const COLS = 16;
-const ROWS = 16;
-const WALL_COLOR = '#2a2a4e';
-const PATH_COLOR = '#0a0a0f';
-const ENTRANCE_COLOR = '#2ecc71';
-const EXIT_COLOR = '#e74c3c';
+const WALL_THICKNESS = 3;
+const MAZE_CELLS = 16;
+const MARGIN_CELLS = 8;
 
-const MAZE_WIDTH = COLS * CELL_SIZE + WALL_THICKNESS;
-const MAZE_HEIGHT = ROWS * CELL_SIZE + WALL_THICKNESS;
-const DIAGONAL = Math.ceil(Math.sqrt(MAZE_WIDTH * MAZE_WIDTH + MAZE_HEIGHT * MAZE_HEIGHT));
+function createMaze() {
+  const size = MAZE_CELLS + MARGIN_CELLS * 2;
+  const first = MARGIN_CELLS, last = MARGIN_CELLS + MAZE_CELLS - 1;
+  const walls = new Uint8Array(size * size);
 
-canvas.width = DIAGONAL;
-canvas.height = DIAGONAL;
+  const inMaze = (col, row) => col >= first && col <= last && row >= first && row <= last;
+  const hasWall = (col, row, side) =>
+    col >= 0 && row >= 0 && col < size && row < size && (walls[row * size + col] & side) !== 0;
 
-let cells = [];
-let rotation = 0;
-let scale = 1;
-let panX = 0;
-let panY = 0;
-let isDragging = false;
-let dragStartAngle = 0;
-let initialRotation = 0;
+  // ---------- building ----------
 
-function initCells() {
-  cells = [];
-  for (let y = 0; y < ROWS; y++) {
-    cells[y] = [];
-    for (let x = 0; x < COLS; x++) {
-      cells[y][x] = {
-        top: true,
-        right: true,
-        bottom: true,
-        left: true,
-        visited: false
-      };
-    }
-  }
-}
-
-function generateMaze() {
-  initCells();
-  
-  const stack = [];
-  const startX = 0;
-  const startY = 0;
-  
-  cells[startY][startX].visited = true;
-  stack.push({ x: startX, y: startY });
-  
-  const directions = [
-    { dx: 0, dy: -1, wall: 'top', opposite: 'bottom' },
-    { dx: 1, dy: 0, wall: 'right', opposite: 'left' },
-    { dx: 0, dy: 1, wall: 'bottom', opposite: 'top' },
-    { dx: -1, dy: 0, wall: 'left', opposite: 'right' }
+  const DIRECTIONS = [
+    { dx: -1, dy: 0, side: LEFT, opposite: RIGHT },
+    { dx: 1, dy: 0, side: RIGHT, opposite: LEFT },
+    { dx: 0, dy: -1, side: TOP, opposite: BOTTOM },
+    { dx: 0, dy: 1, side: BOTTOM, opposite: TOP },
   ];
-  
-  while (stack.length > 0) {
-    const current = stack[stack.length - 1];
-    const neighbors = [];
-    
-    for (const dir of directions) {
-      const nx = current.x + dir.dx;
-      const ny = current.y + dir.dy;
-      
-      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !cells[ny][nx].visited) {
-        neighbors.push({ x: nx, y: ny, wall: dir.wall, opposite: dir.opposite });
+
+  // A wall belongs to the cells on both sides of it.
+  function setWall(col, row, { dx, dy, side, opposite }, present) {
+    const here = row * size + col, there = (row + dy) * size + col + dx;
+    if (present) { walls[here] |= side; walls[there] |= opposite; }
+    else { walls[here] &= ~side; walls[there] &= ~opposite; }
+  }
+
+  // Depth-first search: wander to unvisited cells, knocking walls down on the way,
+  // and back up at dead ends. Every cell ends up reachable.
+  function generate() {
+    walls.fill(0);
+    for (let row = first; row <= last; row++) {
+      for (let col = first; col <= last; col++) {
+        for (const d of DIRECTIONS) setWall(col, row, d, true);
       }
     }
-    
-    if (neighbors.length > 0) {
-      const next = neighbors[Math.floor(Math.random() * neighbors.length)];
-      cells[current.y][current.x][next.wall] = false;
-      cells[next.y][next.x][next.opposite] = false;
-      cells[next.y][next.x].visited = true;
-      stack.push({ x: next.x, y: next.y });
-    } else {
-      stack.pop();
+
+    const visited = new Set([first * size + first]);
+    const path = [[first, first]];
+    while (path.length) {
+      const [col, row] = path[path.length - 1];
+      const options = DIRECTIONS.filter(({ dx, dy }) =>
+        inMaze(col + dx, row + dy) && !visited.has((row + dy) * size + col + dx));
+      if (!options.length) { path.pop(); continue; }
+      const d = options[Math.floor(Math.random() * options.length)];
+      setWall(col, row, d, false);
+      visited.add((row + d.dy) * size + col + d.dx);
+      path.push([col + d.dx, row + d.dy]);
+    }
+
+    const [left, right, up, down] = DIRECTIONS;
+    setWall(last, first, up, false);       // way out: a gap in the top right
+
+    // Way in: a pipe on the top left, one cell tall. Closed on top, open to the maze below.
+    for (const d of [left, right, up]) setWall(first, first - 1, d, true);
+    setWall(first, first - 1, down, false);
+  }
+
+  // ---------- questions from the solver ----------
+
+  const cellOf = v => Math.floor(v / CELL_SIZE);
+
+  // Can water at A feel water at B? Only used for points less than a cell apart.
+  function canSee(ax, ay, bx, by) {
+    const colA = cellOf(ax), rowA = cellOf(ay), colB = cellOf(bx), rowB = cellOf(by);
+    if (colA === colB && rowA === rowB) return true;
+
+    const sideways = colB > colA ? RIGHT : LEFT;
+    const upDown = rowB > rowA ? BOTTOM : TOP;
+    if (rowA === rowB) return !hasWall(colA, rowA, sideways);
+    if (colA === colB) return !hasWall(colA, rowA, upDown);
+
+    // Diagonal cells: is there a way around the corner, either way?
+    return (!hasWall(colA, rowA, sideways) && !hasWall(colB, rowA, upDown))
+        || (!hasWall(colA, rowA, upDown) && !hasWall(colA, rowB, sideways));
+  }
+
+  const inPipe = (x, y) => cellOf(x) === first && cellOf(y) === first - 1;
+
+  // Calls visit(distance, awayX, awayY) for each wall within reach. (awayX, awayY) is
+  // an arrow of length 1 pointing from the wall to the particle.
+  //
+  // The bare end of a wall counts exactly as much as its flat side. That matters: if it
+  // counted less, pressure would jump as a particle drifts past the end, every jump
+  // would add a little energy, and the water would never come to rest.
+  function nearbyWalls(x, y, reach, visit) {
+    const col = cellOf(x), row = cellOf(y);
+    const left = x - col * CELL_SIZE, right = CELL_SIZE - left;
+    const top = y - row * CELL_SIZE, bottom = CELL_SIZE - top;
+    const limit = reach + WALL_THICKNESS / 2;
+
+    const sideX = left < right ? LEFT : RIGHT, dx = Math.min(left, right);
+    const sideY = top < bottom ? TOP : BOTTOM, dy = Math.min(top, bottom);
+    const awayX = sideX === LEFT ? 1 : -1, awayY = sideY === TOP ? 1 : -1;
+    const wallX = hasWall(col, row, sideX), wallY = hasWall(col, row, sideY);
+
+    // Only the nearer wall of each opposite pair can be in reach.
+    if (wallX && dx < limit) visit(dx - WALL_THICKNESS / 2, awayX, 0);
+    if (wallY && dy < limit) visit(dy - WALL_THICKNESS / 2, 0, awayY);
+
+    // Both sides open: a neighbour's wall may still end at this corner.
+    if (!wallX && !wallY && dx < limit && dy < limit) {
+      const corner = hasWall(col - awayX, row, sideY) || hasWall(col, row - awayY, sideX);
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      if (corner && distance > 0.001 && distance < limit) {
+        visit(distance - WALL_THICKNESS / 2, awayX * dx / distance, awayY * dy / distance);
+      }
     }
   }
-  
-  cells[0][0].top = false;
-  cells[0][COLS - 1].top = false;
-  
-  // Ensure entrance has a path down
-  cells[0][0].bottom = false;
-  cells[1][0].top = false;
-}
 
-const MAZE_OFFSET_X = (DIAGONAL - MAZE_WIDTH) / 2;
-const MAZE_OFFSET_Y = (DIAGONAL - MAZE_HEIGHT) / 2;
+  // Where does a particle end up if it tries to move to `wanted`?
+  const CLEARANCE = WALL_THICKNESS / 2 + 1;
 
-function drawMaze() {
-  ctx.save();
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
-  const centerX = canvas.width / 2;
-  const centerY = canvas.height / 2;
-  
-  ctx.translate(centerX + panX, centerY + panY);
-  ctx.scale(scale, scale);
-  ctx.rotate(rotation);
-  ctx.translate(-centerX, -centerY);
-  
-  ctx.fillStyle = PATH_COLOR;
-  ctx.fillRect(MAZE_OFFSET_X, MAZE_OFFSET_Y, MAZE_WIDTH, MAZE_HEIGHT);
-  
-  ctx.strokeStyle = WALL_COLOR;
-  ctx.lineWidth = WALL_THICKNESS;
-  ctx.lineCap = 'square';
-  
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const cell = cells[y][x];
-      const drawX = x * CELL_SIZE + MAZE_OFFSET_X + WALL_THICKNESS / 2;
-      const drawY = y * CELL_SIZE + MAZE_OFFSET_Y + WALL_THICKNESS / 2;
-      
-      if (cell.top) {
-        ctx.beginPath();
-        ctx.moveTo(drawX, drawY);
-        ctx.lineTo(drawX + CELL_SIZE, drawY);
-        ctx.stroke();
-      }
-      
-      if (cell.right) {
-        ctx.beginPath();
-        ctx.moveTo(drawX + CELL_SIZE, drawY);
-        ctx.lineTo(drawX + CELL_SIZE, drawY + CELL_SIZE);
-        ctx.stroke();
-      }
-      
-      if (cell.bottom) {
-        ctx.beginPath();
-        ctx.moveTo(drawX, drawY + CELL_SIZE);
-        ctx.lineTo(drawX + CELL_SIZE, drawY + CELL_SIZE);
-        ctx.stroke();
-      }
-      
-      if (cell.left) {
-        ctx.beginPath();
-        ctx.moveTo(drawX, drawY);
-        ctx.lineTo(drawX, drawY + CELL_SIZE);
-        ctx.stroke();
-      }
-    }
+  function stopAtWallX(x, y, wanted) {
+    const col = cellOf(x), row = cellOf(y);
+    const min = col * CELL_SIZE + CLEARANCE, max = (col + 1) * CELL_SIZE - CLEARANCE;
+    if (wanted < min && hasWall(col, row, LEFT)) return min;
+    if (wanted > max && hasWall(col, row, RIGHT)) return max;
+    return wanted;
   }
-  
-  const entranceX = 0 * CELL_SIZE + MAZE_OFFSET_X + WALL_THICKNESS / 2;
-  const entranceY = 0 * CELL_SIZE + MAZE_OFFSET_Y + WALL_THICKNESS / 2;
-  ctx.fillStyle = ENTRANCE_COLOR;
-  ctx.fillRect(entranceX + 2, entranceY + 2, CELL_SIZE - 4, CELL_SIZE - 4);
-  
-  const exitX = (COLS - 1) * CELL_SIZE + MAZE_OFFSET_X + WALL_THICKNESS / 2;
-  const exitY = 0 * CELL_SIZE + MAZE_OFFSET_Y + WALL_THICKNESS / 2;
-  ctx.fillStyle = EXIT_COLOR;
-  ctx.fillRect(exitX + 2, exitY + 2, CELL_SIZE - 4, CELL_SIZE - 4);
-  
-  ctx.restore();
-}
 
-function getAngleFromCenter(clientX, clientY) {
-  const rect = canvas.getBoundingClientRect();
-  const centerX = rect.left + rect.width / 2;
-  const centerY = rect.top + rect.height / 2;
-  return Math.atan2(clientY - centerY, clientX - centerX);
-}
+  function stopAtWallY(x, y, wanted) {
+    const col = cellOf(x), row = cellOf(y);
+    const min = row * CELL_SIZE + CLEARANCE, max = (row + 1) * CELL_SIZE - CLEARANCE;
+    if (wanted < min && hasWall(col, row, TOP)) return min;
+    if (wanted > max && hasWall(col, row, BOTTOM)) return max;
+    return wanted;
+  }
 
-container.addEventListener('mousedown', (e) => {
-  isDragging = true;
-  dragStartAngle = getAngleFromCenter(e.clientX, e.clientY);
-  initialRotation = rotation;
-  container.classList.add('dragging');
-});
+  generate();
 
-document.addEventListener('mousemove', (e) => {
-  if (!isDragging) return;
-  
-  const currentAngle = getAngleFromCenter(e.clientX, e.clientY);
-  rotation = initialRotation + (currentAngle - dragStartAngle);
-});
-
-document.addEventListener('mouseup', () => {
-  isDragging = false;
-  container.classList.remove('dragging');
-});
-
-container.addEventListener('touchstart', (e) => {
-  const touch = e.touches[0];
-  isDragging = true;
-  dragStartAngle = getAngleFromCenter(touch.clientX, touch.clientY);
-  initialRotation = rotation;
-});
-
-document.addEventListener('touchmove', (e) => {
-  if (!isDragging) return;
-  
-  const touch = e.touches[0];
-  const currentAngle = getAngleFromCenter(touch.clientX, touch.clientY);
-  rotation = initialRotation + (currentAngle - dragStartAngle);
-});
-
-document.addEventListener('touchend', () => {
-  isDragging = false;
-});
-
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  
-  const rect = canvas.getBoundingClientRect();
-  const mouseX = e.clientX - rect.left - canvas.width / 2;
-  const mouseY = e.clientY - rect.top - canvas.height / 2;
-  
-  const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
-  const newScale = Math.max(0.5, Math.min(5, scale * zoomFactor));
-  
-  // Zoom towards mouse position
-  panX = mouseX - (mouseX - panX) * (newScale / scale);
-  panY = mouseY - (mouseY - panY) * (newScale / scale);
-  
-  scale = newScale;
-}, { passive: false });
-
-regenerateBtn.addEventListener('click', () => {
-  offsetX = 0;
-  offsetY = 0;
-  generateMaze();
-  drawMaze();
-});
-
-function getMazeData() {
-  return { cells, offsetX, offsetY, CELL_SIZE, COLS, ROWS };
-}
-
-// Fluid particles
-const FLUID_RADIUS = 4;
-const FLUID_COLOR = '#3498db';
-const GRAVITY = 0.15;
-const FRICTION = 0.98;
-const BOUNCE = 0.3;
-const MAX_VELOCITY = 8;
-const SPAWN_RATE = 3;
-const MAX_PARTICLES = 50000;
-
-let particles = [];
-let spawnCounter = 0;
-
-function createParticle() {
   return {
-    x: CELL_SIZE / 2 + (Math.random() - 0.5) * 4,
-    y: CELL_SIZE / 2,
-    vx: (Math.random() - 0.5) * 0.5,
-    vy: 0,
-    stuckFrames: 0
+    size, walls, hasWall, generate,
+    width: size * CELL_SIZE, height: size * CELL_SIZE,
+    pipeX: (first + 0.5) * CELL_SIZE, pipeTop: (first - 1) * CELL_SIZE,
+    inPipe, canSee, nearbyWalls, stopAtWallX, stopAtWallY,
   };
 }
-
-function getCellAt(px, py) {
-  const cellX = Math.floor(px / CELL_SIZE);
-  const cellY = Math.floor(py / CELL_SIZE);
-  return { cellX, cellY };
-}
-
-function canMoveTo(newX, newY, p) {
-  const { cellX: oldCellX, cellY: oldCellY } = getCellAt(p.x, p.y);
-  const { cellX: newCellX, cellY: newCellY } = getCellAt(newX, newY);
-  
-  if (newCellX < 0 || newCellX >= COLS || newCellY < 0 || newCellY >= ROWS) {
-    if (newCellY < 0 && newCellX === 0 && !cells[0][0].top) return true;
-    if (newCellY < 0 && newCellX === COLS - 1 && !cells[0][COLS - 1].top) return true;
-    return false;
-  }
-  
-  const cell = cells[oldCellY]?.[oldCellX];
-  if (!cell) return false;
-  
-  const localX = newX - oldCellX * CELL_SIZE;
-  const localY = newY - oldCellY * CELL_SIZE;
-  
-  if (localX - FLUID_RADIUS < 0 && cell.left) return false;
-  if (localX + FLUID_RADIUS > CELL_SIZE && cell.right) return false;
-  if (localY - FLUID_RADIUS < 0 && cell.top) return false;
-  if (localY + FLUID_RADIUS > CELL_SIZE && cell.bottom) return false;
-  
-  return true;
-}
-
-function updateParticle(p) {
-  const gravityX = Math.sin(rotation) * GRAVITY;
-  const gravityY = Math.cos(rotation) * GRAVITY;
-  
-  p.vx += gravityX;
-  p.vy += gravityY;
-  
-  p.vx *= FRICTION;
-  p.vy *= FRICTION;
-  
-  p.vx = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, p.vx));
-  p.vy = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, p.vy));
-  
-  const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
-  if (speed < 0.1) {
-    p.stuckFrames++;
-    if (p.stuckFrames > 30) {
-      p.vx += (Math.random() - 0.5) * 2;
-      p.vy += (Math.random() - 0.5) * 2;
-      p.stuckFrames = 0;
-    }
-  } else {
-    p.stuckFrames = 0;
-  }
-  
-  const newX = p.x + p.vx;
-  const newY = p.y + p.vy;
-  
-  if (canMoveTo(newX, p.y, p)) {
-    p.x = newX;
-  } else {
-    p.vx = -p.vx * BOUNCE;
-  }
-  
-  if (canMoveTo(p.x, newY, p)) {
-    p.y = newY;
-  } else {
-    p.vy = -p.vy * BOUNCE;
-  }
-}
-
-function clampToWalls(p) {
-  const { cellX, cellY } = getCellAt(p.x, p.y);
-  
-  if (cellX < 0 || cellX >= COLS || cellY < 0 || cellY >= ROWS) {
-    p.x = Math.max(FLUID_RADIUS, Math.min(COLS * CELL_SIZE - FLUID_RADIUS, p.x));
-    p.y = Math.max(FLUID_RADIUS, Math.min(ROWS * CELL_SIZE - FLUID_RADIUS, p.y));
-    return;
-  }
-  
-  const cell = cells[cellY]?.[cellX];
-  if (!cell) return;
-  
-  const localX = p.x - cellX * CELL_SIZE;
-  const localY = p.y - cellY * CELL_SIZE;
-  
-  if (localX - FLUID_RADIUS < 0 && cell.left) {
-    p.x = cellX * CELL_SIZE + FLUID_RADIUS;
-    p.vx = Math.abs(p.vx) * BOUNCE;
-  }
-  if (localX + FLUID_RADIUS > CELL_SIZE && cell.right) {
-    p.x = cellX * CELL_SIZE + CELL_SIZE - FLUID_RADIUS;
-    p.vx = -Math.abs(p.vx) * BOUNCE;
-  }
-  if (localY - FLUID_RADIUS < 0 && cell.top) {
-    p.y = cellY * CELL_SIZE + FLUID_RADIUS;
-    p.vy = Math.abs(p.vy) * BOUNCE;
-  }
-  if (localY + FLUID_RADIUS > CELL_SIZE && cell.bottom) {
-    p.y = cellY * CELL_SIZE + CELL_SIZE - FLUID_RADIUS;
-    p.vy = -Math.abs(p.vy) * BOUNCE;
-  }
-}
-
-const GRID_SIZE = FLUID_RADIUS * 4;
-let spatialGrid = {};
-
-function getSpatialKey(x, y) {
-  const gx = Math.floor(x / GRID_SIZE);
-  const gy = Math.floor(y / GRID_SIZE);
-  return `${gx},${gy}`;
-}
-
-function buildSpatialGrid() {
-  spatialGrid = {};
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i];
-    const key = getSpatialKey(p.x, p.y);
-    if (!spatialGrid[key]) spatialGrid[key] = [];
-    spatialGrid[key].push(i);
-  }
-}
-
-function getNeighborIndices(p) {
-  const neighbors = [];
-  const gx = Math.floor(p.x / GRID_SIZE);
-  const gy = Math.floor(p.y / GRID_SIZE);
-  
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      const key = `${gx + dx},${gy + dy}`;
-      if (spatialGrid[key]) {
-        neighbors.push(...spatialGrid[key]);
-      }
-    }
-  }
-  return neighbors;
-}
-
-function resolveParticleCollisions() {
-  buildSpatialGrid();
-  
-  const minDist = FLUID_RADIUS * 2;
-  const minDistSq = minDist * minDist;
-  const checked = new Set();
-  
-  for (let i = 0; i < particles.length; i++) {
-    const a = particles[i];
-    const neighbors = getNeighborIndices(a);
-    
-    for (const j of neighbors) {
-      if (j <= i) continue;
-      
-      const pairKey = i < j ? `${i},${j}` : `${j},${i}`;
-      if (checked.has(pairKey)) continue;
-      checked.add(pairKey);
-      
-      const b = particles[j];
-      
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const distSq = dx * dx + dy * dy;
-      
-      if (distSq < minDistSq && distSq > 0.01) {
-        const dist = Math.sqrt(distSq);
-        const overlap = (minDist - dist) * 0.5;
-        
-        const nx = dx / dist;
-        const ny = dy / dist;
-        
-        const pushX = nx * overlap;
-        const pushY = ny * overlap;
-        
-        if (canMoveTo(a.x - pushX, a.y, a)) a.x -= pushX;
-        if (canMoveTo(a.x, a.y - pushY, a)) a.y -= pushY;
-        if (canMoveTo(b.x + pushX, b.y, b)) b.x += pushX;
-        if (canMoveTo(b.x, b.y + pushY, b)) b.y += pushY;
-        
-        const relVx = a.vx - b.vx;
-        const relVy = a.vy - b.vy;
-        const relDot = relVx * nx + relVy * ny;
-        
-        if (relDot > 0) {
-          a.vx -= relDot * nx * 0.25;
-          a.vy -= relDot * ny * 0.25;
-          b.vx += relDot * nx * 0.25;
-          b.vy += relDot * ny * 0.25;
-        }
-      }
-    }
-  }
-}
-
-function updateParticles() {
-  spawnCounter++;
-  if (spawnCounter >= SPAWN_RATE && particles.length < MAX_PARTICLES) {
-    particles.push(createParticle());
-    spawnCounter = 0;
-  }
-  
-  for (const p of particles) {
-    updateParticle(p);
-    clampToWalls(p);
-  }
-  
-  // Multiple iterations for stable collision resolution
-  for (let iter = 0; iter < 5; iter++) {
-    resolveParticleCollisions();
-    for (const p of particles) {
-      clampToWalls(p);
-    }
-  }
-  
-  // Keep particles inside maze bounds
-  for (const p of particles) {
-    p.x = Math.max(FLUID_RADIUS, Math.min(COLS * CELL_SIZE - FLUID_RADIUS, p.x));
-    p.y = Math.max(FLUID_RADIUS, Math.min(ROWS * CELL_SIZE - FLUID_RADIUS, p.y));
-  }
-}
-
-function drawParticles() {
-  ctx.save();
-  
-  const centerX = canvas.width / 2;
-  const centerY = canvas.height / 2;
-  
-  ctx.translate(centerX + panX, centerY + panY);
-  ctx.scale(scale, scale);
-  ctx.rotate(rotation);
-  ctx.translate(-centerX, -centerY);
-  
-  ctx.fillStyle = FLUID_COLOR;
-  for (const p of particles) {
-    const drawX = p.x + MAZE_OFFSET_X + WALL_THICKNESS / 2;
-    const drawY = p.y + MAZE_OFFSET_Y + WALL_THICKNESS / 2;
-    
-    ctx.beginPath();
-    ctx.arc(drawX, drawY, FLUID_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  
-  ctx.restore();
-}
-
-function resetParticles() {
-  particles = [];
-  spawnCounter = 0;
-  rotation = 0;
-  scale = 1;
-  panX = 0;
-  panY = 0;
-}
-
-regenerateBtn.addEventListener('click', resetParticles);
-
-function gameLoop() {
-  updateParticles();
-  drawMaze();
-  drawParticles();
-  requestAnimationFrame(gameLoop);
-}
-
-generateMaze();
-gameLoop();
