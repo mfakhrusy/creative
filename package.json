@@ -4,9 +4,17 @@
   "description": "A collection of creative coding experiments & animations",
   "scripts": {
     "dev": "python3 -m http.server 8010",
+    "record": "node record-previews.js",
     "deploy": "npx wrangler pages deploy . --project-name=creative"
   },
-  "keywords": ["creative-coding", "animation", "canvas"],
+  "keywords": [
+    "creative-coding",
+    "animation",
+    "canvas"
+  ],
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "puppeteer-core": "26.1.0"
+  }
 }
