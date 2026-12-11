@@ -10,8 +10,8 @@
 // stays in front of the hole. Wherever the painting hangs, leans or lies, the
 // browser knows, so the flight always starts from there.
 //
-// Browsers that can't do this between pages zoom into the painting first, and
-// then open the piece.
+// Firefox can't do this between pages. It has its own flight, in portal-firefox.js, which
+// shares nothing with this one.
 
 (() => {
   const DURATION = 1500;
@@ -25,7 +25,7 @@
   // The piece's controls, if it has any: <script src="../portal.js" data-controls=".controls">
   const controlsSelector = document.currentScript.dataset.controls;
 
-  const supported = 'CSSViewTransitionRule' in window && 'onpagereveal' in window;
+  const supported = 'CSSViewTransitionRule' in window && 'onpageswap' in window && 'onpagereveal' in window;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const style = document.createElement('style');
@@ -120,25 +120,14 @@
   const LARGE = 2700; // how wide they are, about
   const largePhoto = frame => frame.src.replace(/(-large)?\.webp$/, '-large.webp');
 
-  addEventListener('load', async () => {
+  addEventListener('load', () => {
+    if (!supported) return;
     for (const frame of document.querySelectorAll('.project .frame')) {
-      if (supported) {
-        const link = document.createElement('link');
-        link.rel = 'prefetch';
-        link.as = 'image';
-        link.href = largePhoto(frame);
-        document.head.append(link);
-      } else {
-        // Here the gallery itself is zoomed, so the photo has to be in it.
-        const large = new Image();
-        large.src = largePhoto(frame);
-        await large.decode().then(
-          () => {
-            frame.src = large.src;
-          },
-          () => {}, // keep the small one
-        );
-      }
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.as = 'image';
+      link.href = largePhoto(frame);
+      document.head.append(link);
     }
   });
 
@@ -315,55 +304,9 @@
     });
   });
 
-  // ---- Browsers without view transitions between pages ----
+  // ---- A piece that portal-firefox.js opened inside the gallery ----
 
-  if (!supported) {
-    let zooming = null;
-
-    addEventListener('click', e => {
-      const card = e.target.closest?.('.project');
-      if (!card || e.defaultPrevented || reducedMotion.matches) return;
-      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      if (zooming) return;
-
-      const picture = card.querySelector('.picture');
-      const box = picture.getBoundingClientRect();
-      const turn = new DOMMatrix(getComputedStyle(card.querySelector('.painting')).transform);
-      const { wall } = flight(
-        {
-          x: box.left + box.width / 2,
-          y: box.top + box.height / 2,
-          w: picture.offsetWidth,
-          h: picture.offsetHeight,
-          angle: Math.atan2(turn.b, turn.a),
-        },
-        { w: innerWidth, h: innerHeight },
-        { x: innerWidth / 2, y: innerHeight / 2 },
-      );
-      card.classList.add('entering');
-      document.documentElement.style.background = WALL; // or the wallpaper would stay behind
-      const transform = wall.map(
-        camera => `translate(${scrollX}px, ${scrollY}px) ${camera} translate(${-scrollX}px, ${-scrollY}px)`,
-      );
-      zooming = document.body.animate(
-        { transform, transformOrigin: ['0 0', '0 0'] },
-        { duration: DURATION * 0.8, fill: 'forwards' },
-      );
-      zooming.finished.then(
-        () => {
-          location.href = card.href;
-        },
-        () => {},
-      );
-    });
-
-    // Coming back with the back button shows this page as it was left: zoomed in.
-    addEventListener('pageshow', () => {
-      zooming?.cancel();
-      zooming = null;
-      document.documentElement.style.background = '';
-      document.querySelector('.entering')?.classList.remove('entering');
-    });
-  }
+  // Refreshing that leaves just the piece, but the browser still thinks the gallery is the
+  // same page, and going back would only change the address. No other browser gets here.
+  if (history.state?.piece) addEventListener('popstate', () => location.reload());
 })();

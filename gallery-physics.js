@@ -35,6 +35,7 @@
     hanging: card.querySelector('.hanging'),
     painting: card.querySelector('.painting'),
     nail: card.querySelector('.nail'),
+    wire: wireLayer.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')),
     shape: null, // the convex pieces of its frame, see frame-shape.js
   }));
 
@@ -56,7 +57,7 @@
     builtWidth = innerWidth;
     endDrag();
     pieces.forEach(p => {
-      p.painting.style.transform = '';
+      p.painting.style.transform = p.pose = '';
       p.painting.style.zIndex = '';
     });
 
@@ -401,15 +402,16 @@
   }
 
   function render() {
-    let wires = '';
     pieces.forEach(p => {
+      const wire = 'M' + p.rope.map(r => `${r.x.toFixed(1)} ${r.y.toFixed(1)}`).join('L');
       const at = p.body.getPosition();
       const dx = at.x * SCALE - p.home.x;
       const dy = at.y * SCALE - p.home.y;
-      p.painting.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${p.body.getAngle().toFixed(5)}rad)`;
-      wires += 'M' + p.rope.map(r => `${r.x.toFixed(1)} ${r.y.toFixed(1)}`).join('L');
+      const pose = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${p.body.getAngle().toFixed(5)}rad)`;
+      // Only touch what moved: the wires are one drawing as large as the page.
+      if (pose !== p.pose) p.painting.style.transform = p.pose = pose;
+      if (wire !== p.drawnWire) p.wire.setAttribute('d', (p.drawnWire = wire));
     });
-    wireLayer.innerHTML = `<path d="${wires}"/>`;
 
     rehangButton.hidden = !disturbed();
   }
@@ -422,7 +424,8 @@
     owed = Math.min(owed + (now - last) / 1000, 0.05);
     last = now;
     const wasMoving = moving;
-    moving = Boolean(world && (drag || pieces.some(p => p.body.isAwake())));
+    const hidden = document.body.classList.contains('inside'); // a piece is open in front, see portal-firefox.js
+    moving = Boolean(world && !hidden && (drag || pieces.some(p => p.body.isAwake())));
     if (wasMoving && !moving) save(); // everything has come to rest
     if (!moving) {
       owed = 0;

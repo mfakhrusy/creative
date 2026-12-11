@@ -130,14 +130,14 @@
         will-change: transform;
       }
 
-      /* Its shadow on the wall: the frame again, black and blurred. Not a drop-shadow,
-       so that portal.js can take the frame away and keep the shadow. */
+      /* Its shadow on the wall: a picture of the frame in black, already blurred, because
+       blurring it here makes everything that moves stutter in Firefox. The picture is 12%
+       larger on every side than the frame. */
       .painting::before {
         content: '';
         position: absolute;
-        inset: 0;
-        background: var(--frame) 0 0 / 100% 100%;
-        filter: brightness(0) blur(16px) opacity(0.5);
+        inset: -12%;
+        background: var(--shadow) 0 0 / 100% 100%;
         transform: translateY(18px);
       }
 
@@ -328,6 +328,7 @@
       }
     </style>
     <script src="./portal.js"></script>
+    <script src="./portal-firefox.js" defer></script>
   </head>
   <body>
     <svg class="wires" aria-hidden="true"></svg>
@@ -339,7 +340,8 @@
     <!--
     The frames are real antiques from the Robert Lehman Collection at The Metropolitan
     Museum of Art. The museum's photos are public domain (CC0), cut out for this page.
-    Each also has a large version, <name>-large.webp, for flying through it (portal.js):
+    Each also has a large version, <name>-large.webp, for flying through it (portal.js),
+    and a shadow, <name>-shadow.webp:
       cassetta.webp  about 1540   commons.wikimedia.org/wiki/File:Cassetta_frame_MET_86C_030r2m.jpg
       swept.webp     1755-60      commons.wikimedia.org/wiki/File:Swept_frame_MET_86AP_336R6_p.jpg
       rococo.webp    about 1750   commons.wikimedia.org/wiki/File:Swept_frame_MET_86AP_331R3.jpg
@@ -349,7 +351,7 @@
       <a
         href="./recursive-grid/"
         class="project"
-        style="--frame: url(./frames/swept.webp); --width: 540px; --opening: 16.8% 13.8% 16.8% 13.5%"
+        style="--shadow: url(./frames/swept-shadow.webp); --width: 540px; --opening: 16.8% 13.8% 16.8% 13.5%"
       >
         <div class="hanging">
           <span class="nail"></span>
@@ -378,7 +380,7 @@
       <a
         href="./rotating-3d-room/"
         class="project"
-        style="--frame: url(./frames/rococo.webp); --width: 450px; --opening: 24.1% 24.2% 19.8% 24.2%"
+        style="--shadow: url(./frames/rococo-shadow.webp); --width: 450px; --opening: 24.1% 24.2% 19.8% 24.2%"
       >
         <div class="hanging">
           <span class="nail"></span>
@@ -407,7 +409,7 @@
       <a
         href="./flooding-maze/"
         class="project"
-        style="--frame: url(./frames/leaves.webp); --width: 590px; --opening: 17.6% 14.9% 17.9% 14.9%"
+        style="--shadow: url(./frames/leaves-shadow.webp); --width: 590px; --opening: 17.6% 14.9% 17.9% 14.9%"
       >
         <div class="hanging">
           <span class="nail"></span>
@@ -438,7 +440,7 @@
         <a
           href="./mandelbrot/"
           class="project"
-          style="--frame: url(./frames/cassetta.webp); --opening: 17.5% 12.8% 17.9% 12.9%"
+          style="--shadow: url(./frames/cassetta-shadow.webp); --opening: 17.5% 12.8% 17.9% 12.9%"
         >
           <div class="hanging">
             <span class="nail"></span>
@@ -467,7 +469,7 @@
         <a href="https://mandelbrot.fahru.me/" target="_blank" rel="noopener" class="site-link">mandelbrot.fahru.me</a>
       </div>
       <!-- Hidden for now, until the piece gets a better look. The page is still at /open-to-work/.
-    <a href="./open-to-work/" class="project" style="--frame: url(./frames/cassetta.webp); --width: 580px; --opening: 17.5% 12.8% 17.9% 12.9%">
+    <a href="./open-to-work/" class="project" style="--shadow: url(./frames/cassetta-shadow.webp); --width: 580px; --opening: 17.5% 12.8% 17.9% 12.9%">
       <div class="hanging">
         <span class="nail"></span>
         <div class="painting">
