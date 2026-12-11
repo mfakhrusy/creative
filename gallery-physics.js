@@ -49,7 +49,8 @@ const NAIL_GRIP = 0.8;        // friction of the wire on the nail, as a share of
 
   // ---- Building the room ----
 
-  function build() {
+  // `again`: carry on from where the paintings were left last time, if anywhere.
+  function build(again = true) {
     builtWidth = innerWidth;
     endDrag();
     pieces.forEach(p => {
@@ -80,6 +81,7 @@ const NAIL_GRIP = 0.8;        // friction of the wire on the nail, as a share of
       p.rest = p.body.getPosition().clone();
       p.restAngle = p.body.getAngle();
     });
+    if (again && restore()) for (let i = 0; i < 120; i++) step();
 
     const size = onPage(document.documentElement);
     wireLayer.setAttribute('width', size.w);
@@ -273,6 +275,58 @@ const NAIL_GRIP = 0.8;        // friction of the wire on the nail, as a share of
     return inside;
   }
 
+  // ---- Remembering the mess ----
+
+  // Where everything was is kept in this browser, so the paintings are as you
+  // left them when you come back. The positions only fit the layout at the
+  // same window width, so at any other width the paintings start out hung.
+  const SAVED = 'gallery-paintings';
+
+  function disturbed() {
+    return pieces.some(p => !p.hooked
+      || pl.Vec2.distance(p.body.getPosition(), p.rest) * SCALE > 40
+      || Math.abs(p.body.getAngle() - p.restAngle) > 0.35);
+  }
+
+  function save() {
+    try {
+      if (!world || !disturbed()) { localStorage.removeItem(SAVED); return; }
+      const saved = { width: builtWidth, pieces: {} };
+      pieces.forEach(p => {
+        const at = p.body.getPosition();
+        saved.pieces[p.card.getAttribute('href')] = {
+          x: at.x, y: at.y, angle: p.body.getAngle(), hooked: p.hooked,
+          z: Number(p.painting.style.zIndex) || 0,
+          rope: p.rope.map(r => [Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10]),
+        };
+      });
+      localStorage.setItem(SAVED, JSON.stringify(saved));
+    } catch { /* no storage here: the paintings just start out hung */ }
+  }
+
+  function restore() {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { return false; }
+    if (!saved || saved.width !== builtWidth) return false;
+    pieces.forEach(p => {
+      const s = saved.pieces[p.card.getAttribute('href')];
+      if (!s) return;
+      p.body.setTransform(new pl.Vec2(s.x, s.y), s.angle);
+      p.body.setLinearVelocity(new pl.Vec2(0, 0));
+      p.body.setAngularVelocity(0);
+      p.body.setAwake(true);
+      setHooked(p, s.hooked);
+      if (s.rope.length === p.rope.length) {
+        s.rope.forEach(([x, y], i) => Object.assign(p.rope[i], { x, y, oldX: x, oldY: y }));
+      }
+      if (s.z) {
+        p.painting.style.zIndex = s.z;
+        topZ = Math.max(topZ, s.z);
+      }
+    });
+    return true;
+  }
+
   // ---- Running ----
 
   function step() {
@@ -300,17 +354,18 @@ const NAIL_GRIP = 0.8;        // friction of the wire on the nail, as a share of
     });
     wireLayer.innerHTML = `<path d="${wires}"/>`;
 
-    rehangButton.hidden = !pieces.some(p => !p.hooked
-      || pl.Vec2.distance(p.body.getPosition(), p.rest) * SCALE > 40
-      || Math.abs(p.body.getAngle() - p.restAngle) > 0.35);
+    rehangButton.hidden = !disturbed();
   }
 
-  let last = 0, owed = 0;
+  let last = 0, owed = 0, moving = false;
   function frame(now) {
     requestAnimationFrame(frame);
     owed = Math.min(owed + (now - last) / 1000, 0.05);
     last = now;
-    if (!world || !(drag || pieces.some(p => p.body.isAwake()))) { owed = 0; return; }
+    const wasMoving = moving;
+    moving = Boolean(world && (drag || pieces.some(p => p.body.isAwake())));
+    if (wasMoving && !moving) save();   // everything has come to rest
+    if (!moving) { owed = 0; return; }
     while (owed >= STEP) {
       step();
       owed -= STEP;
@@ -399,7 +454,12 @@ const NAIL_GRIP = 0.8;        // friction of the wire on the nail, as a share of
   addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
   addEventListener('contextmenu', e => { if (press) e.preventDefault(); });
 
-  rehangButton.addEventListener('click', build);
+  rehangButton.addEventListener('click', () => {
+    build(false);
+    save();
+  });
+  addEventListener('pagehide', save);
+  addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   // The layout only changes with the width (the height changes as phone toolbars come and go).
   let resizeTimer;
