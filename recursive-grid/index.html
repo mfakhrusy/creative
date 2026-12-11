@@ -1,50 +1,56 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Day 26 - Recursive Grid</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      overflow: hidden;
-      font-family: system-ui, sans-serif;
-    }
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-    }
-    .back {
-      position: fixed;
-      top: 16px;
-      left: 16px;
-      padding: 8px 12px;
-      border-radius: 6px;
-      background: rgba(4, 14, 16, 0.6);
-      color: rgba(255, 255, 255, 0.9);
-      font-size: 14px;
-      text-decoration: none;
-    }
-    .back:hover {
-      background: rgba(4, 14, 16, 0.85);
-    }
-    .info {
-      position: fixed;
-      bottom: 20px;
-      left: 20px;
-      color: rgba(255, 255, 255, 0.8);
-      text-shadow: 0 1px 4px #000, 0 0 2px #000;
-      font-size: 12px;
-    }
-  </style>
-</head>
-<body>
-  <canvas id="canvas"></canvas>
-  <a href="/" class="back">← Back</a>
-  <div class="info">Genuary 2026 Day 26: Recursive Grids</div>
-  <script src="render.js"></script>
-  <script src="sketch.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Day 26 - Recursive Grid</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+      }
+      .back {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: rgba(4, 14, 16, 0.6);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 14px;
+        text-decoration: none;
+      }
+      .back:hover {
+        background: rgba(4, 14, 16, 0.85);
+      }
+      .info {
+        position: fixed;
+        bottom: 20px;
+        left: 20px;
+        color: rgba(255, 255, 255, 0.8);
+        text-shadow:
+          0 1px 4px #000,
+          0 0 2px #000;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <a href="/" class="back">← Back</a>
+    <div class="info">Genuary 2026 Day 26: Recursive Grids</div>
+    <script src="render.js"></script>
+    <script src="sketch.js"></script>
+  </body>
 </html>

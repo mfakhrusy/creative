@@ -32,19 +32,18 @@
 // ---------------------------------------------------------------- settings
 // Good ones to play with first: VISCOSITY (try 0.5 for syrup) and GLASS_DRAG.
 
-const SPACING = 6;            // distance between particles at rest
-const REACH = SPACING * 2.2;  // how far a particle can feel others (the kernel radius)
-const MASS = SPACING ** 2;    // each particle stands for a SPACING x SPACING patch of water
+const SPACING = 6; // distance between particles at rest
+const REACH = SPACING * 2.2; // how far a particle can feel others (the kernel radius)
+const MASS = SPACING ** 2; // each particle stands for a SPACING x SPACING patch of water
 
-const TIME_STEP = 1 / 480;    // seconds. Too large and the water explodes.
-const SOUND_SPEED = 3000;     // stiffness of the water. Higher = harder to squash, but
-                              // pressure waves move faster, so TIME_STEP must shrink too.
-const VISCOSITY = 0.08;       // friction between neighbouring particles
-const GLASS_DRAG = 1;         // friction against the front and back glass of the tank
-const WALL_STRENGTH = 1.5;    // how firmly walls keep water at a natural distance
-const BOUNCE = 0.25;          // share of its speed a drop keeps when it hits a wall
-const MAX_SPEED = 1200;       // safety limit
-
+const TIME_STEP = 1 / 480; // seconds. Too large and the water explodes.
+const SOUND_SPEED = 3000; // stiffness of the water. Higher = harder to squash, but
+// pressure waves move faster, so TIME_STEP must shrink too.
+const VISCOSITY = 0.08; // friction between neighbouring particles
+const GLASS_DRAG = 1; // friction against the front and back glass of the tank
+const WALL_STRENGTH = 1.5; // how firmly walls keep water at a natural distance
+const BOUNCE = 0.25; // share of its speed a drop keeps when it hits a wall
+const MAX_SPEED = 1200; // safety limit
 
 // ---------------------------------------------------------------- the kernel
 // Wendland C2. It is 1 bump: highest at distance 0, fading smoothly to 0 at REACH.
@@ -69,9 +68,8 @@ function kernelGradient(distance) {
   const q = distance / REACH;
   if (q >= 1) return 0;
   const a = 1 - q;
-  return -20 * KERNEL_SCALE / (REACH * REACH) * a * a * a;
+  return ((-20 * KERNEL_SCALE) / (REACH * REACH)) * a * a * a;
 }
-
 
 // ---------------------------------------------------------------- the solver
 // `maze` comes from maze.js. The solver asks it which cells have walls.
@@ -80,14 +78,19 @@ function createFluid(maze, maxParticles) {
   // One array per property, so particle i is posX[i], posY[i], velX[i]...
   // This is much faster than an array of objects.
   const array = () => new Float64Array(maxParticles);
-  const posX = array(), posY = array();
-  const velX = array(), velY = array();
-  const accX = array(), accY = array();
-  const density = array(), pressure = array();
-  const wallPushX = array(), wallPushY = array();
-  const id = array();           // a name tag: sorting moves particles around in the arrays
-  let count = 0, nextId = 0;
-
+  const posX = array(),
+    posY = array();
+  const velX = array(),
+    velY = array();
+  const accX = array(),
+    accY = array();
+  const density = array(),
+    pressure = array();
+  const wallPushX = array(),
+    wallPushY = array();
+  const id = array(); // a name tag: sorting moves particles around in the arrays
+  let count = 0,
+    nextId = 0;
 
   // ---------- 1. neighbours ----------
   // Comparing every particle with every other would take millions of checks. Instead,
@@ -102,18 +105,19 @@ function createFluid(maze, maxParticles) {
 
   const SLACK = SPACING * 0.5;
   const BIN = REACH + SLACK;
-  const binCols = Math.ceil(maze.width / BIN) + 2;        // one spare column on each side
-  const binRows = Math.ceil(maze.height / BIN) + 2;       // and one spare row
+  const binCols = Math.ceil(maze.width / BIN) + 2; // one spare column on each side
+  const binRows = Math.ceil(maze.height / BIN) + 2; // and one spare row
   const binStart = new Int32Array(binCols * binRows + 1); // bin b holds particles binStart[b]
-  const binOf = new Int32Array(maxParticles);             // up to, not including, binStart[b + 1]
+  const binOf = new Int32Array(maxParticles); // up to, not including, binStart[b + 1]
   const newPlace = new Int32Array(maxParticles);
   const spare = array();
-  const listedX = array(), listedY = array();             // positions when the list was made
+  const listedX = array(),
+    listedY = array(); // positions when the list was made
 
   const MAX_PAIRS = maxParticles * 30;
-  const pairA = new Int32Array(MAX_PAIRS);                // pair k is particles
-  const pairB = new Int32Array(MAX_PAIRS);                // pairA[k] and pairB[k]
-  const pairDistance = new Float64Array(MAX_PAIRS);       // measured in step 2, reused in step 4
+  const pairA = new Int32Array(MAX_PAIRS); // pair k is particles
+  const pairB = new Int32Array(MAX_PAIRS); // pairA[k] and pairB[k]
+  const pairDistance = new Float64Array(MAX_PAIRS); // measured in step 2, reused in step 4
   let pairCount = 0;
   let listIsOld = true;
 
@@ -139,7 +143,8 @@ function createFluid(maze, maxParticles) {
     pairCount = 0;
     for (let row = 1; row < binRows - 1; row++) {
       for (let col = 1; col < binCols - 1; col++) {
-        const bin = row * binCols + col, below = bin + binCols;
+        const bin = row * binCols + col,
+          below = bin + binCols;
         for (let i = binStart[bin]; i < binStart[bin + 1]; i++) {
           // Only look onwards: the rest of this bin and the one to the right, then the three
           // bins below. The others have already looked at us, so each pair is found once.
@@ -154,9 +159,11 @@ function createFluid(maze, maxParticles) {
   }
 
   function addPairs(i, from, to) {
-    const x = posX[i], y = posY[i];
+    const x = posX[i],
+      y = posY[i];
     for (let j = from; j < to; j++) {
-      const dx = x - posX[j], dy = y - posY[j];
+      const dx = x - posX[j],
+        dy = y - posY[j];
       if (dx * dx + dy * dy > BIN * BIN || pairCount === MAX_PAIRS) continue;
       // Walls are thinner than REACH. Without this check, water would
       // push on water in the next corridor, straight through the wall.
@@ -167,7 +174,6 @@ function createFluid(maze, maxParticles) {
     }
   }
 
-
   // ---------- 2. density ----------
   //     density_i = sum over neighbours j of  MASS * W(distance_ij)
   //
@@ -177,28 +183,29 @@ function createFluid(maze, maxParticles) {
 
   function computeDensity() {
     for (let i = 0; i < count; i++) {
-      density[i] = MASS * kernel(0);                      // a particle counts itself
+      density[i] = MASS * kernel(0); // a particle counts itself
       wallPushX[i] = 0;
       wallPushY[i] = 0;
       maze.nearbyWalls(posX[i], posY[i], REACH, (distance, awayX, awayY) => {
         density[i] += WALL_STRENGTH * lookUp(wallCover, distance);
-        wallPushX[i] += WALL_STRENGTH * lookUp(wallSlope, distance) * awayX;   // saved for step 4
+        wallPushX[i] += WALL_STRENGTH * lookUp(wallSlope, distance) * awayX; // saved for step 4
         wallPushY[i] += WALL_STRENGTH * lookUp(wallSlope, distance) * awayY;
       });
     }
 
     for (let k = 0; k < pairCount; k++) {
-      const i = pairA[k], j = pairB[k];
-      const dx = posX[i] - posX[j], dy = posY[i] - posY[j];
+      const i = pairA[k],
+        j = pairB[k];
+      const dx = posX[i] - posX[j],
+        dy = posY[i] - posY[j];
       const distance = Math.sqrt(dx * dx + dy * dy);
       pairDistance[k] = distance;
       if (distance >= REACH) continue;
       const amount = MASS * kernel(distance);
-      density[i] += amount;                               // the pair works both ways
+      density[i] += amount; // the pair works both ways
       density[j] += amount;
     }
   }
-
 
   // ---------- 3. pressure ----------
   // The Tait equation links density to pressure:
@@ -215,7 +222,6 @@ function createFluid(maze, maxParticles) {
       pressure[i] = Math.max(0, STIFFNESS * (density[i] ** 7 - 1));
     }
   }
-
 
   // ---------- 4. forces ----------
   // `world` describes what the maze is doing:
@@ -234,7 +240,8 @@ function createFluid(maze, maxParticles) {
       // We simulate from inside the turning maze, so we feel what you feel in a
       // turning car: flung outward (centrifugal), pushed sideways while moving
       // (Coriolis), and left behind when the turn starts (Euler).
-      const fromCentreX = posX[i] - maze.width / 2, fromCentreY = posY[i] - maze.height / 2;
+      const fromCentreX = posX[i] - maze.width / 2,
+        fromCentreY = posY[i] - maze.height / 2;
       accX[i] += spin * spin * fromCentreX + 2 * spin * velY[i] + spinChange * fromCentreY;
       accY[i] += spin * spin * fromCentreY - 2 * spin * velX[i] - spinChange * fromCentreX;
 
@@ -248,10 +255,12 @@ function createFluid(maze, maxParticles) {
     }
 
     for (let k = 0; k < pairCount; k++) {
-      const i = pairA[k], j = pairB[k];
+      const i = pairA[k],
+        j = pairB[k];
       const distance = pairDistance[k];
       if (distance >= REACH) continue;
-      const dx = posX[i] - posX[j], dy = posY[i] - posY[j];
+      const dx = posX[i] - posX[j],
+        dy = posY[i] - posY[j];
 
       // Pressure: pushes from crowded places to empty ones.
       //     -MASS * (p_i / density_i^2 + p_j / density_j^2) * gradient of W
@@ -261,17 +270,19 @@ function createFluid(maze, maxParticles) {
       // `closing` is negative when the two are getting closer.
       const closing = (velX[i] - velX[j]) * dx + (velY[i] - velY[j]) * dy;
       const averageDensity = (density[i] + density[j]) / 2;
-      const viscosityTerm = -VISCOSITY * SOUND_SPEED * (REACH / 2) * closing
-        / ((distance * distance + 0.0025 * REACH * REACH) * averageDensity);
+      const viscosityTerm =
+        (-VISCOSITY * SOUND_SPEED * (REACH / 2) * closing) /
+        ((distance * distance + 0.0025 * REACH * REACH) * averageDensity);
 
       const force = -MASS * (pressureTerm + viscosityTerm) * kernelGradient(distance);
 
       // Equal and opposite (Newton's third law), so momentum is never invented.
-      accX[i] += force * dx;  accY[i] += force * dy;
-      accX[j] -= force * dx;  accY[j] -= force * dy;
+      accX[i] += force * dx;
+      accY[i] += force * dy;
+      accX[j] -= force * dx;
+      accY[j] -= force * dy;
     }
   }
-
 
   // ---------- 5. movement ----------
   // Velocity first, then position using the NEW velocity. This small ordering
@@ -313,37 +324,43 @@ function createFluid(maze, maxParticles) {
       if (newY !== wantedY) velY[i] = bounce(velY[i]);
 
       if (newX <= 0 || newY <= 0 || newX >= maze.width || newY >= maze.height) {
-        removeParticle(i);                                // spilled out of the world
+        removeParticle(i); // spilled out of the world
         continue;
       }
       posX[i] = newX;
       posY[i] = newY;
 
-      const movedX = newX - listedX[i], movedY = newY - listedY[i];
+      const movedX = newX - listedX[i],
+        movedY = newY - listedY[i];
       if (movedX * movedX + movedY * movedY > (SLACK / 2) ** 2) listIsOld = true;
     }
   }
-
 
   // ---------- the pipe ----------
   // An endless source: each time the water in the pipe has moved down by one SPACING,
   // a new row fits in behind it at the top.
 
   const ROW = [-1.5, -0.5, 0.5, 1.5].map(place => place * SPACING * 1.08);
-  let movedInPipe = 0, pipePressure = 0, flowSpeed = 0;
+  let movedInPipe = 0,
+    pipePressure = 0,
+    flowSpeed = 0;
 
   // Pushing water through a long, winding maze takes a lot of pressure, and enough of it
   // would visibly squash the water. So the harder it is to push, the slower the pipe goes.
   // Dividing can make the speed small but never zero: the water always flows.
-  const EASE_OFF = 150000;      // the pressure at which the pipe runs at half speed
+  const EASE_OFF = 150000; // the pressure at which the pipe runs at half speed
 
   function feedPipe(world) {
-    let sum = 0, found = 0;
+    let sum = 0,
+      found = 0;
     for (let i = 0; i < count; i++) {
-      if (maze.inPipe(posX[i], posY[i])) { sum += pressure[i]; found++; }
+      if (maze.inPipe(posX[i], posY[i])) {
+        sum += pressure[i];
+        found++;
+      }
     }
     const measured = found ? sum / found : 0;
-    pipePressure += (measured - pipePressure) * 0.01;     // smooth out the flicker
+    pipePressure += (measured - pipePressure) * 0.01; // smooth out the flicker
     flowSpeed = world.pipeSpeed / (1 + pipePressure / EASE_OFF);
 
     movedInPipe += flowSpeed * TIME_STEP;
@@ -353,7 +370,6 @@ function createFluid(maze, maxParticles) {
       placeParticle(maze.pipeX + offset, maze.pipeTop + SPACING, 0, flowSpeed);
     }
   }
-
 
   // ---------- the whole method ----------
 
@@ -365,7 +381,6 @@ function createFluid(maze, maxParticles) {
     computeForces(world);
     moveParticles();
   }
-
 
   // ---------- measuring: vorticity ----------
   // How fast is the water spinning at each particle? Imagine a tiny paddle wheel there.
@@ -386,8 +401,10 @@ function createFluid(maze, maxParticles) {
     if (listIsOld) findNeighbours();
     vorticity.fill(0, 0, count);
     for (let k = 0; k < pairCount; k++) {
-      const i = pairA[k], j = pairB[k];
-      const dx = posX[i] - posX[j], dy = posY[i] - posY[j];
+      const i = pairA[k],
+        j = pairB[k];
+      const dx = posX[i] - posX[j],
+        dy = posY[i] - posY[j];
       const gradient = kernelGradient(Math.sqrt(dx * dx + dy * dy));
       const turn = MASS * gradient * ((velY[j] - velY[i]) * dx - (velX[j] - velX[i]) * dy);
       vorticity[i] += turn / density[j];
@@ -395,13 +412,14 @@ function createFluid(maze, maxParticles) {
     }
   }
 
-
   // ---------- adding and removing water ----------
 
   function placeParticle(x, y, vx, vy) {
     if (count === maxParticles) return;
-    posX[count] = x;   posY[count] = y;
-    velX[count] = vx;  velY[count] = vy;
+    posX[count] = x;
+    posY[count] = y;
+    velX[count] = vx;
+    velY[count] = vy;
     density[count] = 1;
     pressure[count] = 0;
     id[count] = nextId++;
@@ -422,12 +440,23 @@ function createFluid(maze, maxParticles) {
   }
 
   return {
-    posX, posY, velX, velY, density, pressure, vorticity, id,
-    get count() { return count; },
-    step, measureVorticity, placeParticle, clear,
+    posX,
+    posY,
+    velX,
+    velY,
+    density,
+    pressure,
+    vorticity,
+    id,
+    get count() {
+      return count;
+    },
+    step,
+    measureVorticity,
+    placeParticle,
+    clear,
   };
 }
-
 
 // ---------------------------------------------------------------- wall tables
 // How much of the kernel does a flat wall cover, at a given distance?
@@ -440,18 +469,18 @@ const wallCover = new Float64Array(TABLE_SIZE + 2);
 const wallSlope = new Float64Array(TABLE_SIZE + 2);
 
 for (let i = TABLE_SIZE - 1; i >= 0; i--) {
-  const distance = i / TABLE_SIZE * REACH;
+  const distance = (i / TABLE_SIZE) * REACH;
   const strip = REACH / 400;
   let sum = 0;
   for (let along = strip / 2; along < REACH; along += strip) {
     sum += 2 * kernel(Math.hypot(distance, along)) * strip;
   }
   wallSlope[i] = -sum;
-  wallCover[i] = wallCover[i + 1] + (sum - wallSlope[i + 1]) / 2 * (REACH / TABLE_SIZE);
+  wallCover[i] = wallCover[i + 1] + ((sum - wallSlope[i + 1]) / 2) * (REACH / TABLE_SIZE);
 }
 
 function lookUp(table, distance) {
-  const place = Math.max(0, distance) / REACH * TABLE_SIZE;
+  const place = (Math.max(0, distance) / REACH) * TABLE_SIZE;
   const i = Math.floor(place);
   if (i >= TABLE_SIZE) return 0;
   return table[i] + (table[i + 1] - table[i]) * (place - i);

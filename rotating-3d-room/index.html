@@ -1,55 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Rotating 3D Room</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="script.js"></script>
-</head>
-<body>
-  <a href="/" class="back-link">← Back</a>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rotating 3D Room</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="script.js"></script>
+  </head>
+  <body>
+    <a href="/" class="back-link">← Back</a>
 
-  <div class="scene">
-    <div class="stage">
-      <div class="room">
-        <div class="wall back"></div>
-        
-        <div class="wall front"></div>
-        
-        <div class="wall left"></div>
-        
-        <div class="wall right"></div>
-        
-        <div class="wall floor"></div>
-        
-        <div class="wall ceiling"></div>
-        
-        <!-- The cube, floating in the middle of the room -->
-        <div class="inner-cube">
-          <div class="inner-face back"></div>
-          <div class="inner-face front"></div>
-          <div class="inner-face left"></div>
-          <div class="inner-face right"></div>
-          <div class="inner-face top"></div>
-          <div class="inner-face bottom"></div>
+    <div class="scene">
+      <div class="stage">
+        <div class="room">
+          <div class="wall back"></div>
+
+          <div class="wall front"></div>
+
+          <div class="wall left"></div>
+
+          <div class="wall right"></div>
+
+          <div class="wall floor"></div>
+
+          <div class="wall ceiling"></div>
+
+          <!-- The cube, floating in the middle of the room -->
+          <div class="inner-cube">
+            <div class="inner-face back"></div>
+            <div class="inner-face front"></div>
+            <div class="inner-face left"></div>
+            <div class="inner-face right"></div>
+            <div class="inner-face top"></div>
+            <div class="inner-face bottom"></div>
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <div class="controls">
-    <button id="toggle-rotation">Pause</button>
-    <label>
-      Speed <input type="range" id="speed" min="0.25" max="3" step="0.05" value="1">
-    </label>
-    <div class="divider"></div>
-    <button data-wall="front">Front</button>
-    <button data-wall="back">Back</button>
-    <button data-wall="left">Left</button>
-    <button data-wall="right">Right</button>
-    <button data-wall="floor">Floor</button>
-    <button data-wall="ceiling">Ceiling</button>
-  </div>
-</body>
+    <div class="controls">
+      <button id="toggle-rotation">Pause</button>
+      <label> Speed <input type="range" id="speed" min="0.25" max="3" step="0.05" value="1" /> </label>
+      <div class="divider"></div>
+      <button data-wall="front">Front</button>
+      <button data-wall="back">Back</button>
+      <button data-wall="left">Left</button>
+      <button data-wall="right">Right</button>
+      <button data-wall="floor">Floor</button>
+      <button data-wall="ceiling">Ceiling</button>
+    </div>
+  </body>
 </html>

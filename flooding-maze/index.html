@@ -1,36 +1,40 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flooding Maze</title>
-  <meta name="description" content="Pour simulated water through a maze, and turn the maze while it floods.">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <canvas id="water"></canvas>
-  <canvas id="walls" tabindex="0" aria-label="A maze filling with water. Drag, or use the left and right arrow keys, to turn it."></canvas>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flooding Maze</title>
+    <meta name="description" content="Pour simulated water through a maze, and turn the maze while it floods." />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="water"></canvas>
+    <canvas
+      id="walls"
+      tabindex="0"
+      aria-label="A maze filling with water. Drag, or use the left and right arrow keys, to turn it."
+    ></canvas>
 
-  <a href="/" class="back">← Back</a>
+    <a href="/" class="back">← Back</a>
 
-  <div class="controls">
-    <p id="hint">Drag to turn the maze, scroll to zoom</p>
-    <div class="views" role="group" aria-label="View">
-      <button data-view="water" aria-pressed="true">Water</button>
-      <button data-view="particles" aria-pressed="false">Particles</button>
-      <button data-view="speed" aria-pressed="false">Speed</button>
-      <button data-view="pressure" aria-pressed="false">Pressure</button>
-      <button data-view="vortex" aria-pressed="false">Vortex</button>
+    <div class="controls">
+      <p id="hint">Drag to turn the maze, scroll to zoom</p>
+      <div class="views" role="group" aria-label="View">
+        <button data-view="water" aria-pressed="true">Water</button>
+        <button data-view="particles" aria-pressed="false">Particles</button>
+        <button data-view="speed" aria-pressed="false">Speed</button>
+        <button data-view="pressure" aria-pressed="false">Pressure</button>
+        <button data-view="vortex" aria-pressed="false">Vortex</button>
+      </div>
+      <div class="actions">
+        <button id="tap">Stop water</button>
+        <button id="regenerate">New maze</button>
+      </div>
     </div>
-    <div class="actions">
-      <button id="tap">Stop water</button>
-      <button id="regenerate">New maze</button>
-    </div>
-  </div>
 
-  <script src="maze.js"></script>
-  <script src="fluid.js"></script>
-  <script src="render.js"></script>
-  <script src="main.js"></script>
-</body>
+    <script src="maze.js"></script>
+    <script src="fluid.js"></script>
+    <script src="render.js"></script>
+    <script src="main.js"></script>
+  </body>
 </html>

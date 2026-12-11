@@ -1,10 +1,10 @@
 // Ties it together: opens the tap, turns the maze, runs the solver, draws.
 
-const GRAVITY = 600;           // px per second squared
-const PIPE_SPEED = 120;        // px per second, when nothing is in the way
-const MAX_PARTICLES = 10000;   // a completely full maze holds about 7000
-const MAX_SPIN = 2.5;          // radians per second
-const MAX_LEAD = 0.5;          // radians the pointer may get ahead of the maze
+const GRAVITY = 600; // px per second squared
+const PIPE_SPEED = 120; // px per second, when nothing is in the way
+const MAX_PARTICLES = 10000; // a completely full maze holds about 7000
+const MAX_SPIN = 2.5; // radians per second
+const MAX_LEAD = 0.5; // radians the pointer may get ahead of the maze
 
 const waterCanvas = document.getElementById('water');
 const wallCanvas = document.getElementById('walls');
@@ -19,7 +19,9 @@ let view = 'water';
 let pouring = true;
 
 // The maze chases `wantedAngle` like a heavy object, so the water feels a smooth turn.
-let angle = 0, spin = 0, wantedAngle = 0;
+let angle = 0,
+  spin = 0,
+  wantedAngle = 0;
 const keys = new Set();
 
 // ---------- simulation ----------
@@ -42,12 +44,14 @@ function simulate(dt) {
   fluid.step({
     gravityX: Math.sin(angle) * GRAVITY,
     gravityY: Math.cos(angle) * GRAVITY,
-    spin, spinChange,
+    spin,
+    spinChange,
     pipeSpeed: pouring ? PIPE_SPEED : 0,
   });
 }
 
-let lastTime = 0, owed = 0;
+let lastTime = 0,
+  owed = 0;
 function frame(now) {
   owed += Math.min(0.034, (now - lastTime) / 1000);
   lastTime = now;
@@ -69,24 +73,29 @@ let fitZoom = 1;
 
 function fit() {
   renderer.resize();
-  const top = 20, bottom = innerHeight - document.querySelector('.controls').offsetHeight - 28;
-  const half = MAZE_CELLS * CELL_SIZE / 2;
-  const diagonal = 2 * Math.hypot(half, half + CELL_SIZE) + 8;   // maze and pipe fit at any angle
+  const top = 20,
+    bottom = innerHeight - document.querySelector('.controls').offsetHeight - 28;
+  const half = (MAZE_CELLS * CELL_SIZE) / 2;
+  const diagonal = 2 * Math.hypot(half, half + CELL_SIZE) + 8; // maze and pipe fit at any angle
   fitZoom = Math.min(innerWidth - 12, bottom - top) / diagonal;
   camera.zoom = fitZoom;
   camera.panX = innerWidth / 2;
   camera.panY = (top + bottom) / 2;
 }
 
-wallCanvas.addEventListener('wheel', e => {
-  e.preventDefault();
-  const zoom = Math.max(fitZoom, Math.min(fitZoom * 6, camera.zoom * Math.exp(-e.deltaY * 0.002)));
-  if (zoom === fitZoom) return fit();
-  // Keep the point under the cursor where it is.
-  camera.panX = e.clientX - (e.clientX - camera.panX) * zoom / camera.zoom;
-  camera.panY = e.clientY - (e.clientY - camera.panY) * zoom / camera.zoom;
-  camera.zoom = zoom;
-}, { passive: false });
+wallCanvas.addEventListener(
+  'wheel',
+  e => {
+    e.preventDefault();
+    const zoom = Math.max(fitZoom, Math.min(fitZoom * 6, camera.zoom * Math.exp(-e.deltaY * 0.002)));
+    if (zoom === fitZoom) return fit();
+    // Keep the point under the cursor where it is.
+    camera.panX = e.clientX - ((e.clientX - camera.panX) * zoom) / camera.zoom;
+    camera.panY = e.clientY - ((e.clientY - camera.panY) * zoom) / camera.zoom;
+    camera.zoom = zoom;
+  },
+  { passive: false },
+);
 
 // ---------- turning ----------
 
@@ -98,7 +107,7 @@ wallCanvas.addEventListener('pointerdown', e => {
   wallCanvas.setPointerCapture(e.pointerId);
   wallCanvas.classList.add('dragging');
   drag = { id: e.pointerId, angle: pointerAngle(e) };
-  wantedAngle = angle;         // grabbing the maze stops it
+  wantedAngle = angle; // grabbing the maze stops it
 });
 wallCanvas.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -126,16 +135,21 @@ wallCanvas.addEventListener('blur', () => keys.clear());
 
 // ---------- buttons ----------
 
-viewButtons.forEach(button => button.addEventListener('click', () => {
-  view = button.dataset.view;
-  viewButtons.forEach(b => b.setAttribute('aria-pressed', b === button));
-  showHint();
-}));
+viewButtons.forEach(button =>
+  button.addEventListener('click', () => {
+    view = button.dataset.view;
+    viewButtons.forEach(b => b.setAttribute('aria-pressed', b === button));
+    showHint();
+  }),
+);
 
 const hint = document.getElementById('hint');
 function showHint() {
   if (view === 'vortex') hint.textContent = 'Orange spins clockwise, blue counterclockwise';
-  else hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to turn the maze' : 'Drag to turn the maze, scroll to zoom';
+  else
+    hint.textContent = matchMedia('(pointer: coarse)').matches
+      ? 'Drag to turn the maze'
+      : 'Drag to turn the maze, scroll to zoom';
 }
 
 function setPouring(on) {

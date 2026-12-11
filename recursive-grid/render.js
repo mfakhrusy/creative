@@ -8,10 +8,10 @@
 // step from pixel to pixel. To hide that, every frame is drawn a fraction of a
 // pixel off, and blended with the frames before it.
 
-const NUMBERS_PER_BLOCK = 12;   // x, y, size, height | hue, saturation, lightness, lift | four edges
+const NUMBERS_PER_BLOCK = 12; // x, y, size, height | hue, saturation, lightness, lift | four edges
 const SHADOW_MAP_SIZE = 2048;
-const SHADOW_SPANS = [1.6, 0.36];   // one map for everything, and a finer one for the tiny squares in the middle
-const NEW_FRAME = 0.1;          // how much of the picture is the newest frame; the rest is older ones
+const SHADOW_SPANS = [1.6, 0.36]; // one map for everything, and a finer one for the tiny squares in the middle
+const NEW_FRAME = 0.1; // how much of the picture is the newest frame; the rest is older ones
 
 // How far along the way from a light (or the eye) to the ground something is,
 // from -0.9 to 0.9. `w` is 1 on the ground and gets smaller higher up.
@@ -50,7 +50,9 @@ vec3 toShadowMap(vec3 p) {
 }
 `;
 
-const SHADOW_VERTEX = BLOCK + `
+const SHADOW_VERTEX =
+  BLOCK +
+  `
 uniform float span;
 uniform vec2 shadowOffset;
 void main() {
@@ -62,7 +64,9 @@ const SHADOW_FRAGMENT = `#version 300 es
 precision highp float;
 void main() {}`;
 
-const VERTEX = BLOCK + `
+const VERTEX =
+  BLOCK +
+  `
 uniform vec2 halfScreen, turn, eye, offset;     // turn: cos and sin of the grid's angle
 uniform float eyeHeight;
 out vec2 inSquare, onScreen;
@@ -257,7 +261,10 @@ function createRenderer(canvas) {
 
   function program(vertex, fragment) {
     const p = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -284,13 +291,45 @@ function createRenderer(canvas) {
 
   // One block: a top and four walls, two triangles each.
   const faces = [
-    [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]],
-    [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], [0, -1, 0]],
-    [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1], [0, 1, 0]],
-    [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1], [-1, 0, 0]],
-    [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1], [1, 0, 0]],
+    [
+      [0, 0, 1],
+      [1, 0, 1],
+      [1, 1, 1],
+      [0, 1, 1],
+      [0, 0, 1],
+    ],
+    [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 0, 1],
+      [0, 0, 1],
+      [0, -1, 0],
+    ],
+    [
+      [0, 1, 0],
+      [1, 1, 0],
+      [1, 1, 1],
+      [0, 1, 1],
+      [0, 1, 0],
+    ],
+    [
+      [0, 0, 0],
+      [0, 1, 0],
+      [0, 1, 1],
+      [0, 0, 1],
+      [-1, 0, 0],
+    ],
+    [
+      [1, 0, 0],
+      [1, 1, 0],
+      [1, 1, 1],
+      [1, 0, 1],
+      [1, 0, 0],
+    ],
   ];
-  const shape = new Float32Array(faces.flatMap(([a, b, c, d, side]) => [a, b, c, a, c, d].flatMap(p => [...p, ...side])));
+  const shape = new Float32Array(
+    faces.flatMap(([a, b, c, d, side]) => [a, b, c, a, c, d].flatMap(p => [...p, ...side])),
+  );
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, shape, gl.STATIC_DRAW);
   for (const k of [0, 1]) {
@@ -308,11 +347,13 @@ function createRenderer(canvas) {
   }
 
   const shadowMaps = SHADOW_SPANS.map(span => {
-    const texture = gl.createTexture(), target = gl.createFramebuffer();
+    const texture = gl.createTexture(),
+      target = gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
     for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
@@ -325,26 +366,38 @@ function createRenderer(canvas) {
 
   // Where the camera draws (4 samples per pixel, for smoother edges), the same
   // picture as a texture, and two pictures that take turns holding the blend.
-  let sizeNow = '', pictures = [];
+  let sizeNow = '',
+    pictures = [];
   const drawing = gl.createFramebuffer();
-  const drawingColor = gl.createRenderbuffer(), drawingDepth = gl.createRenderbuffer();
+  const drawingColor = gl.createRenderbuffer(),
+    drawingDepth = gl.createRenderbuffer();
   function makePictures() {
-    const w = canvas.width, h = canvas.height;
+    const w = canvas.width,
+      h = canvas.height;
     if (sizeNow === w + 'x' + h) return false;
     sizeNow = w + 'x' + h;
     gl.bindFramebuffer(gl.FRAMEBUFFER, drawing);
-    for (const [buffer, format, place] of [[drawingColor, gl.RGB10_A2, gl.COLOR_ATTACHMENT0], [drawingDepth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) {
+    for (const [buffer, format, place] of [
+      [drawingColor, gl.RGB10_A2, gl.COLOR_ATTACHMENT0],
+      [drawingDepth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT],
+    ]) {
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
       gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, format, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, place, gl.RENDERBUFFER, buffer);
     }
-    for (const old of pictures) { gl.deleteTexture(old.texture); gl.deleteFramebuffer(old.target); }
+    for (const old of pictures) {
+      gl.deleteTexture(old.texture);
+      gl.deleteFramebuffer(old.target);
+    }
     pictures = [0, 1, 2].map(() => {
-      const texture = gl.createTexture(), target = gl.createFramebuffer();
+      const texture = gl.createTexture(),
+        target = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, w, h);
-      for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
-      for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
+      for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+      for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
       return { texture, target };
@@ -354,23 +407,28 @@ function createRenderer(canvas) {
 
   // Evenly spread offsets between -0.5 and 0.5 (a Halton sequence).
   function spread(n, base) {
-    let value = 0, step = 1 / base;
+    let value = 0,
+      step = 1 / base;
     for (; n > 0; n = Math.floor(n / base), step /= base) value += (n % base) * step;
     return value - 0.5;
   }
 
   gl.clearColor(0.01, 0.03, 0.04, 1);
-  let frame = 0, last = null;
+  let frame = 0,
+    last = null;
 
   // `scene` holds the sizes and directions that the shaders need.
   return function render(blocks, count, scene) {
     const { width, height, reach, highest, eye, eyeHeight, zoom, angle, lamp } = scene;
-    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
     const fresh = makePictures();
     const [newFrame, older, blended] = pictures;
-    const w = canvas.width, h = canvas.height;
-    frame = frame % 16 + 1;
-    const offsetX = spread(frame, 2), offsetY = spread(frame, 3);
+    const w = canvas.width,
+      h = canvas.height;
+    frame = (frame % 16) + 1;
+    const offsetX = spread(frame, 2),
+      offsetY = spread(frame, 3);
 
     if (room < blocks.byteLength) {
       room = blocks.byteLength;
@@ -388,12 +446,12 @@ function createRenderer(canvas) {
       // The lamp doesn't turn with the grid, so seen from the grid it turns back.
       gl.uniform2f(shader.at('lampOnGrid'), lamp[0] * cos + lamp[1] * sin, lamp[1] * cos - lamp[0] * sin);
       gl.uniform1f(shader.at('lampHeight'), lamp[2]);
-      gl.uniform2f(shader.at('shadowOffset'), offsetY * 2 / SHADOW_MAP_SIZE, offsetX * 2 / SHADOW_MAP_SIZE);
+      gl.uniform2f(shader.at('shadowOffset'), (offsetY * 2) / SHADOW_MAP_SIZE, (offsetX * 2) / SHADOW_MAP_SIZE);
     };
 
     gl.enable(gl.DEPTH_TEST);
     gl.bindVertexArray(blockShape);
-    useTexture(1, null);                      // can't read the maps while drawing them
+    useTexture(1, null); // can't read the maps while drawing them
     useTexture(0, null);
     for (const map of shadowMaps) {
       pass(shadowPass, map.target, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
@@ -413,7 +471,7 @@ function createRenderer(canvas) {
     gl.uniform2f(cameraPass.at('turn'), cos, sin);
     gl.uniform2f(cameraPass.at('eye'), eye[0], eye[1]);
     gl.uniform1f(cameraPass.at('eyeHeight'), eyeHeight);
-    gl.uniform2f(cameraPass.at('offset'), offsetX * 2 / w, offsetY * 2 / h);
+    gl.uniform2f(cameraPass.at('offset'), (offsetX * 2) / w, (offsetY * 2) / h);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, count);
 
     // Average the 4 samples of each pixel.
@@ -434,7 +492,8 @@ function createRenderer(canvas) {
     gl.uniform1i(blendPass.at('oldFrames'), 1);
     gl.uniform2f(blendPass.at('halfScreen'), width / 2, height / 2);
     gl.uniform1f(blendPass.at('amount'), jumped ? 1 : NEW_FRAME);
-    const scale = jumped ? 1 : Math.pow(2, last.zoom - zoom), turned = jumped ? 0 : last.angle - angle;
+    const scale = jumped ? 1 : Math.pow(2, last.zoom - zoom),
+      turned = jumped ? 0 : last.angle - angle;
     gl.uniform2f(blendPass.at('sinceThen'), Math.cos(turned) * scale, Math.sin(turned) * scale);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

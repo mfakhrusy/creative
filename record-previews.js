@@ -24,19 +24,30 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 // `quality` is ffmpeg's crf: lower looks better and makes a bigger file.
 const PIECES = {
   'open-to-work': {
-    size: [900, 600], fps: 30, frames: 210, quality: 24,
+    size: [900, 600],
+    fps: 30,
+    frames: 210,
+    quality: 24,
     hide: `.controls, .back-btn, footer { display: none !important }
            body { padding: 0 !important; background: rgb(10, 10, 20) !important }`,
-    setup: () => { window.clock = 1; },
+    setup: () => {
+      window.clock = 1;
+    },
     draw: () => {
-      for (let k = 0; k < 2; k++) { nextFrame(clock); clock += 1000 / 60; }
+      for (let k = 0; k < 2; k++) {
+        nextFrame(clock);
+        clock += 1000 / 60;
+      }
     },
   },
 
   // This one never repeats, so the last second dissolves into the second that
   // comes just before the first frame.
   'recursive-grid': {
-    size: [720, 480], fps: 30, frames: 360, quality: 26,
+    size: [720, 480],
+    fps: 30,
+    frames: 360,
+    quality: 26,
     hide: '.info, .back { display: none }',
     setup: () => {
       window.start = 1;
@@ -67,31 +78,41 @@ const PIECES = {
 
   // One full 20 second turn. The page fades the walls facing the viewer itself.
   'rotating-3d-room': {
-    size: [1020, 680], fps: 30, frames: 600, quality: 26,
+    size: [1020, 680],
+    fps: 30,
+    frames: 600,
+    quality: 26,
     hide: '.controls, .back-link { display: none !important }',
     setup: () => {
       window.animations = document.getAnimations();
       animations.forEach(a => a.pause());
     },
     draw: i => {
-      animations.forEach(a => { a.currentTime = i * 1000 / 30; });
-      nextFrame(i * 1000 / 30);
+      animations.forEach(a => {
+        a.currentTime = (i * 1000) / 30;
+      });
+      nextFrame((i * 1000) / 30);
     },
   },
 
   // Starts from a part-filled maze, then rocks it from side to side.
   'flooding-maze': {
-    size: [1200, 800], fps: 30, frames: 300, quality: 27,
+    size: [1200, 800],
+    fps: 30,
+    frames: 300,
+    quality: 27,
     hide: '.controls, .back { visibility: hidden }',
     setup: () => {
-      const run = seconds => { for (let i = 0; i < seconds / TIME_STEP; i++) simulate(TIME_STEP); };
+      const run = seconds => {
+        for (let i = 0; i < seconds / TIME_STEP; i++) simulate(TIME_STEP);
+      };
       run(60);
       wantedAngle = 0.35;
       run(0.9);
       Object.assign(camera, { zoom: 1.75, panX: 600, panY: 430 });
     },
     draw: i => {
-      wantedAngle = 0.35 * Math.cos(i / 300 * Math.PI * 2);
+      wantedAngle = 0.35 * Math.cos((i / 300) * Math.PI * 2);
       for (let t = 0; t < 1 / 30 - 1e-9; t += TIME_STEP) simulate(TIME_STEP);
       renderer.draw(fluid, { angle, ...camera }, view);
     },
@@ -101,28 +122,55 @@ const PIECES = {
 async function record(browser, name) {
   const piece = PIECES[name];
   const page = await browser.newPage();
-  page.on('pageerror', error => { throw error; });
+  page.on('pageerror', error => {
+    throw error;
+  });
   await page.setCacheEnabled(false);
   await page.setViewport({ width: piece.size[0], height: piece.size[1] });
   await page.evaluateOnNewDocument(() => {
     // The same "random" numbers every time, so a new recording only differs
     // where the piece itself changed.
     let seed = 29;
-    Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    window.requestAnimationFrame = callback => {
+      window.nextFrame = callback;
+      return 1;
+    };
   });
   await page.goto(`${SITE}/${name}/`, { waitUntil: 'networkidle0' });
   await page.addStyleTag({ content: piece.hide });
   await page.evaluate(piece.setup);
 
-  const ffmpeg = spawn('ffmpeg', [
-    '-y', '-loglevel', 'error',
-    '-f', 'image2pipe', '-c:v', 'png', '-framerate', piece.fps, '-i', '-',
-    '-vf', 'scale=720:480:flags=lanczos',
-    '-c:v', 'libx264', '-preset', 'veryslow', '-crf', piece.quality,
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
-    path.join(__dirname, name, 'preview.mp4'),
-  ].map(String), { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ffmpeg = spawn(
+    'ffmpeg',
+    [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'image2pipe',
+      '-c:v',
+      'png',
+      '-framerate',
+      piece.fps,
+      '-i',
+      '-',
+      '-vf',
+      'scale=720:480:flags=lanczos',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryslow',
+      '-crf',
+      piece.quality,
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      path.join(__dirname, name, 'preview.mp4'),
+    ].map(String),
+    { stdio: ['pipe', 'inherit', 'inherit'] },
+  );
   const finished = once(ffmpeg, 'close');
 
   for (let i = 0; i < piece.frames; i++) {
@@ -154,4 +202,7 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error.message); process.exit(1); });
+main().catch(error => {
+  console.error(error.message);
+  process.exit(1);
+});

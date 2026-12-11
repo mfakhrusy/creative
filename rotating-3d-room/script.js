@@ -34,17 +34,26 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
 // Every surface is lit from where you stand: the more squarely you look at
 // it, the brighter it is. Without that shading the room and the cube can be
 // read as turning either way, like a Necker cube.
-const surfaces = (selector, list) => list.map(([name, x, y, z]) => ({
-  el: document.querySelector(selector + '.' + name),
-  outward: new DOMPoint(x, y, z, 0),     // which way it faces, before anything turns
-}));
+const surfaces = (selector, list) =>
+  list.map(([name, x, y, z]) => ({
+    el: document.querySelector(selector + '.' + name),
+    outward: new DOMPoint(x, y, z, 0), // which way it faces, before anything turns
+  }));
 const walls = surfaces('.wall', [
-  ['front', 0, 0, 1], ['back', 0, 0, -1], ['left', -1, 0, 0],
-  ['right', 1, 0, 0], ['floor', 0, 1, 0], ['ceiling', 0, -1, 0],
+  ['front', 0, 0, 1],
+  ['back', 0, 0, -1],
+  ['left', -1, 0, 0],
+  ['right', 1, 0, 0],
+  ['floor', 0, 1, 0],
+  ['ceiling', 0, -1, 0],
 ]);
 const cubeFaces = surfaces('.inner-face', [
-  ['front', 0, 0, 1], ['back', 0, 0, -1], ['left', -1, 0, 0],
-  ['right', 1, 0, 0], ['top', 0, -1, 0], ['bottom', 0, 1, 0],
+  ['front', 0, 0, 1],
+  ['back', 0, 0, -1],
+  ['left', -1, 0, 0],
+  ['right', 1, 0, 0],
+  ['top', 0, -1, 0],
+  ['bottom', 0, 1, 0],
 ]);
 const cube = document.querySelector('.inner-cube');
 const turnOf = el => new DOMMatrix(getComputedStyle(el).transform);
@@ -58,7 +67,7 @@ function lightRoom() {
   // when its outside faces you this much (half a room over the camera distance).
   const edgeOn = room.offsetWidth / 2 / parseFloat(getComputedStyle(stage).perspective);
   walls.forEach(({ el, outward }) => {
-    const towardYou = roomTurn.transformPoint(outward).z;           // 1 = outside facing you head on
+    const towardYou = roomTurn.transformPoint(outward).z; // 1 = outside facing you head on
     // The walls are glass, so either side of one can face you...
     const facing = Math.abs(towardYou);
     el.style.setProperty('--dim', (0.62 * (1 - facing) ** 1.5).toFixed(3));

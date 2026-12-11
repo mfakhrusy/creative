@@ -9,7 +9,7 @@
 // The walls are ordinary 2D canvas lines on top.
 
 const BLOB_RADIUS = SPACING * 1.7;
-const FULL_SPIN = 12;         // vorticity (per second) that gets the strongest colour
+const FULL_SPIN = 12; // vorticity (per second) that gets the strongest colour
 const VIEWS = { water: 0, particles: 1, speed: 2, pressure: 3, vortex: 4 };
 
 const BLOB_VERTEX = `#version 300 es
@@ -136,7 +136,10 @@ function createRenderer(waterCanvas, wallCanvas, maze, maxParticles) {
 
   function program(vertex, fragment) {
     const p = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -169,12 +172,21 @@ function createRenderer(waterCanvas, wallCanvas, maze, maxParticles) {
 
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  for (const [k, v] of [
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+    [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ])
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
   const fieldBuffer = gl.createFramebuffer();
   gl.enable(gl.BLEND);
 
-  let width = 0, height = 0, pixelRatio = 1, fieldWidth = 0, fieldHeight = 0;
+  let width = 0,
+    height = 0,
+    pixelRatio = 1,
+    fieldWidth = 0,
+    fieldHeight = 0;
 
   function resize() {
     width = innerWidth;
@@ -197,7 +209,8 @@ function createRenderer(waterCanvas, wallCanvas, maze, maxParticles) {
     if (view === 'vortex') fluid.measureVorticity();
     const n = fluid.count;
     for (let i = 0; i < n; i++) {
-      const x = fluid.posX[i], y = fluid.posY[i];
+      const x = fluid.posX[i],
+        y = fluid.posY[i];
       let value = Math.sqrt(fluid.velX[i] ** 2 + fluid.velY[i] ** 2) / 320;
       if (view === 'pressure') value = fluid.pressure[i] / 260000;
       if (view === 'vortex') value = 0.5 + fluid.vorticity[i] / 2 / FULL_SPIN;
@@ -259,9 +272,16 @@ function createRenderer(waterCanvas, wallCanvas, maze, maxParticles) {
     ctx.beginPath();
     for (let row = 0; row < maze.size; row++) {
       for (let col = 0; col < maze.size; col++) {
-        const x = col * CELL_SIZE, y = row * CELL_SIZE;
-        if (maze.hasWall(col, row, LEFT)) { ctx.moveTo(x, y); ctx.lineTo(x, y + CELL_SIZE); }
-        if (maze.hasWall(col, row, TOP)) { ctx.moveTo(x, y); ctx.lineTo(x + CELL_SIZE, y); }
+        const x = col * CELL_SIZE,
+          y = row * CELL_SIZE;
+        if (maze.hasWall(col, row, LEFT)) {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + CELL_SIZE);
+        }
+        if (maze.hasWall(col, row, TOP)) {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + CELL_SIZE, y);
+        }
       }
     }
     ctx.stroke();

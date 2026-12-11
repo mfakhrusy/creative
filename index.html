@@ -1,289 +1,296 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Creative Gallery</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica:ital@0;1&display=swap" rel="stylesheet">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creative Gallery</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica:ital@0;1&display=swap" rel="stylesheet" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
 
-    html {
-      overflow-x: clip;   /* the light around the pieces may reach past the edge of the screen */
-    }
+      html {
+        overflow-x: clip; /* the light around the pieces may reach past the edge of the screen */
+      }
 
-    /* The wall: dark crimson with faint wallpaper stripes, lit from above. */
-    body {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow-x: clip;
-      color: #f0dfc0;
-      font-family: 'IM Fell DW Pica', Georgia, serif;
-      background:
-        radial-gradient(120% 900px at 50% 0, rgba(255, 190, 120, 0.13), transparent 70%),
-        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.10) 0 34px, transparent 34px 68px),
-        #551a22;
-    }
+      /* The wall: dark crimson with faint wallpaper stripes, lit from above. */
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow-x: clip;
+        color: #f0dfc0;
+        font-family: 'IM Fell DW Pica', Georgia, serif;
+        background:
+          radial-gradient(120% 900px at 50% 0, rgba(255, 190, 120, 0.13), transparent 70%),
+          repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0 34px, transparent 34px 68px), #551a22;
+      }
 
-    header {
-      padding: 56px 24px 40px;
-      text-align: center;
-    }
-
-    h1 {
-      font-size: clamp(3rem, 8vw, 4.75rem);
-      font-weight: 400;
-      line-height: 1;
-    }
-
-    .subtitle {
-      margin-top: 12px;
-      color: #dcbfa0;
-      font-size: 1.2rem;
-      font-style: italic;
-    }
-
-    .gallery {
-      flex: 1;
-      width: 100%;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 0 32px 88px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: flex-start;
-      gap: 64px 72px;
-    }
-
-    .project {
-      position: relative;
-      width: var(--width);
-      max-width: 100%;
-      color: inherit;
-      text-decoration: none;
-      outline: none;
-    }
-
-    /* The pool of light on the wall around each piece. */
-    .project::before {
-      content: '';
-      position: absolute;
-      inset: -20px -70px -30px;
-      background: radial-gradient(closest-side, rgba(255, 196, 128, 0.30), transparent);
-      opacity: 0.6;
-      transition: opacity 0.6s ease;
-      pointer-events: none;
-    }
-
-    .project:hover::before,
-    .project:focus-visible::before {
-      opacity: 1;
-    }
-
-    /* The nail and the painting that hangs from it. */
-    .hanging {
-      position: relative;
-      padding-top: 64px;
-    }
-
-    /* The picture wires, drawn by gallery-physics.js. They hang behind everything. */
-    .wires {
-      position: absolute;
-      top: 0;
-      left: 0;
-      fill: none;
-      stroke: #b99a62;
-      stroke-width: 1.5;
-      stroke-linejoin: round;
-      pointer-events: none;
-    }
-
-    .nail {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      z-index: 1;
-      width: 10px;
-      height: 10px;
-      margin-left: -5px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #ffe9b0, #a87b30 60%, #5a3d12);
-      box-shadow: 1px 3px 4px rgba(0, 0, 0, 0.5);
-    }
-
-    /* Moved around by gallery-physics.js: you can swing, lift and throw it.
-       It hangs in front of the wall, so in front of every brass plaque too. */
-    .painting {
-      position: relative;
-      z-index: 1;
-      filter: drop-shadow(0 18px 16px rgba(0, 0, 0, 0.5));
-      cursor: grab;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      will-change: transform;
-    }
-
-    body.dragging,
-    body.dragging .painting {
-      cursor: grabbing;
-    }
-
-    .frame {
-      position: relative;
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-
-    /* The piece sits behind the frame. --opening is where the hole in the frame
-       is (top, right, bottom, left), made slightly bigger so there are no gaps. */
-    .picture {
-      position: absolute;
-      inset: var(--opening);
-      overflow: hidden;
-      background: #111;
-    }
-
-    .project-image,
-    .project-video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .project-video {
-      opacity: 0;
-      transition: opacity 0.3s ease;
-    }
-
-    .project-video.playing {
-      opacity: 1;
-    }
-
-    /* The shadow that the frame casts on the piece. */
-    .picture::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      box-shadow: inset 0 10px 14px rgba(0, 0, 0, 0.6), inset 0 0 8px rgba(0, 0, 0, 0.6);
-    }
-
-    /* A small brass plate with the title. */
-    .plaque {
-      position: relative;
-      width: fit-content;
-      max-width: min(340px, 100%);
-      margin: 30px auto 0;
-      padding: 12px 30px 13px;
-      border-radius: 2px;
-      color: #2a1a06;
-      text-align: center;
-      background:
-        radial-gradient(circle at 12px 50%, #5f4316 2.5px, transparent 3px),
-        radial-gradient(circle at calc(100% - 12px) 50%, #5f4316 2.5px, transparent 3px),
-        linear-gradient(165deg, #e3c987, #c19c52 45%, #d4b56d 60%, #b08a42);
-      box-shadow: inset 0 1px 0 rgba(255, 244, 205, 0.7), inset 0 -1px 0 rgba(70, 45, 10, 0.5), 0 3px 6px rgba(0, 0, 0, 0.45);
-    }
-
-    .project:focus-visible .plaque {
-      outline: 2px solid #fff0cf;
-      outline-offset: 4px;
-    }
-
-    .project-title {
-      font-size: 1.4rem;
-      font-weight: 400;
-      line-height: 1.2;
-    }
-
-    .project-desc {
-      margin-top: 4px;
-      font-size: 1rem;
-      line-height: 1.35;
-      text-wrap: balance;
-    }
-
-    /* Puts every painting back on its nail. Shown once one has moved. */
-    .rehang {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 100;
-      padding: 10px 22px 11px;
-      border: none;
-      border-radius: 2px;
-      color: #2a1a06;
-      font: inherit;
-      font-size: 1.1rem;
-      cursor: pointer;
-      background: linear-gradient(165deg, #e3c987, #c19c52 45%, #d4b56d 60%, #b08a42);
-      box-shadow: inset 0 1px 0 rgba(255, 244, 205, 0.7), inset 0 -1px 0 rgba(70, 45, 10, 0.5), 0 3px 8px rgba(0, 0, 0, 0.5);
-    }
-
-    .rehang:hover {
-      filter: brightness(1.08);
-    }
-
-    .rehang:focus-visible {
-      outline: 2px solid #fff0cf;
-      outline-offset: 3px;
-    }
-
-    .rehang[hidden] {
-      display: none;
-    }
-
-    /* The wooden skirting board at the bottom of the wall. */
-    footer {
-      padding: 26px 20px 24px;
-      text-align: center;
-      background: linear-gradient(#6b4325, #3a2110 5px, #4b2c17 6px, #38200f 14px, #24140a 15px, #2e1a0d);
-      box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.35);
-    }
-
-    footer a {
-      color: #dcbfa0;
-      font-size: 1.05rem;
-      text-decoration: none;
-    }
-
-    footer a:hover {
-      color: #fff0cf;
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-
-    @media (max-width: 600px) {
       header {
-        padding: 40px 20px 28px;
+        padding: 56px 24px 40px;
+        text-align: center;
+      }
+
+      h1 {
+        font-size: clamp(3rem, 8vw, 4.75rem);
+        font-weight: 400;
+        line-height: 1;
+      }
+
+      .subtitle {
+        margin-top: 12px;
+        color: #dcbfa0;
+        font-size: 1.2rem;
+        font-style: italic;
       }
 
       .gallery {
-        padding: 0 20px 64px;
-        gap: 52px;
+        flex: 1;
+        width: 100%;
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 0 32px 88px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 64px 72px;
       }
-    }
-  </style>
-</head>
-<body>
-  <svg class="wires" aria-hidden="true"></svg>
-  <header>
-    <h1>Creative</h1>
-    <p class="subtitle">A collection of creative coding experiments & animations</p>
-  </header>
-  
-  <!--
+
+      .project {
+        position: relative;
+        width: var(--width);
+        max-width: 100%;
+        color: inherit;
+        text-decoration: none;
+        outline: none;
+      }
+
+      /* The pool of light on the wall around each piece. */
+      .project::before {
+        content: '';
+        position: absolute;
+        inset: -20px -70px -30px;
+        background: radial-gradient(closest-side, rgba(255, 196, 128, 0.3), transparent);
+        opacity: 0.6;
+        transition: opacity 0.6s ease;
+        pointer-events: none;
+      }
+
+      .project:hover::before,
+      .project:focus-visible::before {
+        opacity: 1;
+      }
+
+      /* The nail and the painting that hangs from it. */
+      .hanging {
+        position: relative;
+        padding-top: 64px;
+      }
+
+      /* The picture wires, drawn by gallery-physics.js. They hang behind everything. */
+      .wires {
+        position: absolute;
+        top: 0;
+        left: 0;
+        fill: none;
+        stroke: #b99a62;
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .nail {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        z-index: 1;
+        width: 10px;
+        height: 10px;
+        margin-left: -5px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #ffe9b0, #a87b30 60%, #5a3d12);
+        box-shadow: 1px 3px 4px rgba(0, 0, 0, 0.5);
+      }
+
+      /* Moved around by gallery-physics.js: you can swing, lift and throw it.
+       It hangs in front of the wall, so in front of every brass plaque too. */
+      .painting {
+        position: relative;
+        z-index: 1;
+        filter: drop-shadow(0 18px 16px rgba(0, 0, 0, 0.5));
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        will-change: transform;
+      }
+
+      body.dragging,
+      body.dragging .painting {
+        cursor: grabbing;
+      }
+
+      .frame {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      /* The piece sits behind the frame. --opening is where the hole in the frame
+       is (top, right, bottom, left), made slightly bigger so there are no gaps. */
+      .picture {
+        position: absolute;
+        inset: var(--opening);
+        overflow: hidden;
+        background: #111;
+      }
+
+      .project-image,
+      .project-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .project-video {
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+
+      .project-video.playing {
+        opacity: 1;
+      }
+
+      /* The shadow that the frame casts on the piece. */
+      .picture::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        box-shadow:
+          inset 0 10px 14px rgba(0, 0, 0, 0.6),
+          inset 0 0 8px rgba(0, 0, 0, 0.6);
+      }
+
+      /* A small brass plate with the title. */
+      .plaque {
+        position: relative;
+        width: fit-content;
+        max-width: min(340px, 100%);
+        margin: 30px auto 0;
+        padding: 12px 30px 13px;
+        border-radius: 2px;
+        color: #2a1a06;
+        text-align: center;
+        background:
+          radial-gradient(circle at 12px 50%, #5f4316 2.5px, transparent 3px),
+          radial-gradient(circle at calc(100% - 12px) 50%, #5f4316 2.5px, transparent 3px),
+          linear-gradient(165deg, #e3c987, #c19c52 45%, #d4b56d 60%, #b08a42);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 244, 205, 0.7),
+          inset 0 -1px 0 rgba(70, 45, 10, 0.5),
+          0 3px 6px rgba(0, 0, 0, 0.45);
+      }
+
+      .project:focus-visible .plaque {
+        outline: 2px solid #fff0cf;
+        outline-offset: 4px;
+      }
+
+      .project-title {
+        font-size: 1.4rem;
+        font-weight: 400;
+        line-height: 1.2;
+      }
+
+      .project-desc {
+        margin-top: 4px;
+        font-size: 1rem;
+        line-height: 1.35;
+        text-wrap: balance;
+      }
+
+      /* Puts every painting back on its nail. Shown once one has moved. */
+      .rehang {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 100;
+        padding: 10px 22px 11px;
+        border: none;
+        border-radius: 2px;
+        color: #2a1a06;
+        font: inherit;
+        font-size: 1.1rem;
+        cursor: pointer;
+        background: linear-gradient(165deg, #e3c987, #c19c52 45%, #d4b56d 60%, #b08a42);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 244, 205, 0.7),
+          inset 0 -1px 0 rgba(70, 45, 10, 0.5),
+          0 3px 8px rgba(0, 0, 0, 0.5);
+      }
+
+      .rehang:hover {
+        filter: brightness(1.08);
+      }
+
+      .rehang:focus-visible {
+        outline: 2px solid #fff0cf;
+        outline-offset: 3px;
+      }
+
+      .rehang[hidden] {
+        display: none;
+      }
+
+      /* The wooden skirting board at the bottom of the wall. */
+      footer {
+        padding: 26px 20px 24px;
+        text-align: center;
+        background: linear-gradient(#6b4325, #3a2110 5px, #4b2c17 6px, #38200f 14px, #24140a 15px, #2e1a0d);
+        box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.35);
+      }
+
+      footer a {
+        color: #dcbfa0;
+        font-size: 1.05rem;
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        color: #fff0cf;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      @media (max-width: 600px) {
+        header {
+          padding: 40px 20px 28px;
+        }
+
+        .gallery {
+          padding: 0 20px 64px;
+          gap: 52px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="wires" aria-hidden="true"></svg>
+    <header>
+      <h1>Creative</h1>
+      <p class="subtitle">A collection of creative coding experiments & animations</p>
+    </header>
+
+    <!--
     The frames are real antiques from the Robert Lehman Collection at The Metropolitan
     Museum of Art. The museum's photos are public domain (CC0), cut out for this page:
       cassetta.webp  about 1540   commons.wikimedia.org/wiki/File:Cassetta_frame_MET_86C_030r2m.jpg
@@ -291,56 +298,83 @@
       rococo.webp    about 1750   commons.wikimedia.org/wiki/File:Swept_frame_MET_86AP_331R3.jpg
       leaves.webp    1600-40      commons.wikimedia.org/wiki/File:Reverse_frame_MET_DT3600.jpg
   -->
-  <main class="gallery">
-    <a href="./recursive-grid/" class="project" style="--width: 540px; --opening: 16.8% 13.8% 16.8% 13.5%">
-      <div class="hanging">
-        <span class="nail"></span>
-        <div class="painting">
-          <div class="picture">
-            <img src="./recursive-grid/image.png" alt="Recursive Grid" class="project-image">
-            <video src="./recursive-grid/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+    <main class="gallery">
+      <a href="./recursive-grid/" class="project" style="--width: 540px; --opening: 16.8% 13.8% 16.8% 13.5%">
+        <div class="hanging">
+          <span class="nail"></span>
+          <div class="painting">
+            <div class="picture">
+              <img src="./recursive-grid/image.png" alt="Recursive Grid" class="project-image" />
+              <video
+                src="./recursive-grid/preview.mp4"
+                class="project-video"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-hidden="true"
+                tabindex="-1"
+              ></video>
+            </div>
+            <img src="./frames/swept.webp" alt="" width="1100" height="917" class="frame" />
           </div>
-          <img src="./frames/swept.webp" alt="" width="1100" height="917" class="frame">
         </div>
-      </div>
-      <div class="plaque">
-        <h2 class="project-title">Recursive Grid</h2>
-        <p class="project-desc">Puzzling perspective. Will it ever end?</p>
-      </div>
-    </a>
-    <a href="./rotating-3d-room/" class="project" style="--width: 450px; --opening: 24.1% 24.2% 19.8% 24.2%">
-      <div class="hanging">
-        <span class="nail"></span>
-        <div class="painting">
-          <div class="picture">
-            <img src="./rotating-3d-room/image.png" alt="Rotating 3D Room" class="project-image">
-            <video src="./rotating-3d-room/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+        <div class="plaque">
+          <h2 class="project-title">Recursive Grid</h2>
+          <p class="project-desc">Puzzling perspective. Will it ever end?</p>
+        </div>
+      </a>
+      <a href="./rotating-3d-room/" class="project" style="--width: 450px; --opening: 24.1% 24.2% 19.8% 24.2%">
+        <div class="hanging">
+          <span class="nail"></span>
+          <div class="painting">
+            <div class="picture">
+              <img src="./rotating-3d-room/image.png" alt="Rotating 3D Room" class="project-image" />
+              <video
+                src="./rotating-3d-room/preview.mp4"
+                class="project-video"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-hidden="true"
+                tabindex="-1"
+              ></video>
+            </div>
+            <img src="./frames/rococo.webp" alt="" width="922" height="1100" class="frame" />
           </div>
-          <img src="./frames/rococo.webp" alt="" width="922" height="1100" class="frame">
         </div>
-      </div>
-      <div class="plaque">
-        <h2 class="project-title">Rotating 3D Room</h2>
-        <p class="project-desc">Rotating 3D cube, inside of a rotating 3D room.</p>
-      </div>
-    </a>
-    <a href="./flooding-maze/" class="project" style="--width: 590px; --opening: 17.6% 14.9% 17.9% 14.9%">
-      <div class="hanging">
-        <span class="nail"></span>
-        <div class="painting">
-          <div class="picture">
-            <img src="./flooding-maze/image.png" alt="Flooding Maze" class="project-image">
-            <video src="./flooding-maze/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+        <div class="plaque">
+          <h2 class="project-title">Rotating 3D Room</h2>
+          <p class="project-desc">Rotating 3D cube, inside of a rotating 3D room.</p>
+        </div>
+      </a>
+      <a href="./flooding-maze/" class="project" style="--width: 590px; --opening: 17.6% 14.9% 17.9% 14.9%">
+        <div class="hanging">
+          <span class="nail"></span>
+          <div class="painting">
+            <div class="picture">
+              <img src="./flooding-maze/image.png" alt="Flooding Maze" class="project-image" />
+              <video
+                src="./flooding-maze/preview.mp4"
+                class="project-video"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-hidden="true"
+                tabindex="-1"
+              ></video>
+            </div>
+            <img src="./frames/leaves.webp" alt="" width="1100" height="910" class="frame" />
           </div>
-          <img src="./frames/leaves.webp" alt="" width="1100" height="910" class="frame">
         </div>
-      </div>
-      <div class="plaque">
-        <h2 class="project-title">Flooding Maze</h2>
-        <p class="project-desc">Water simulated with SPH floods a maze. Turn the maze and watch it slosh around.</p>
-      </div>
-    </a>
-    <!-- Hidden for now, until the piece gets a better look. The page is still at /open-to-work/.
+        <div class="plaque">
+          <h2 class="project-title">Flooding Maze</h2>
+          <p class="project-desc">Water simulated with SPH floods a maze. Turn the maze and watch it slosh around.</p>
+        </div>
+      </a>
+      <!-- Hidden for now, until the piece gets a better look. The page is still at /open-to-work/.
     <a href="./open-to-work/" class="project" style="--width: 580px; --opening: 17.5% 12.8% 17.9% 12.9%">
       <div class="hanging">
         <span class="nail"></span>
@@ -357,41 +391,44 @@
         <p class="project-desc">Lego-dropping animation that constructs “OPEN TO WORK” letter by letter</p>
       </div>
     </a>
-    -->
-  </main>
-  <footer id="footer"></footer>
-  <button class="rehang" type="button" hidden>Hang them back</button>
-  <script>
-    const host = window.location.hostname;
-    const mainSite = host.includes('fakhrusy.com') ? 'fakhrusy.com' : 'fahru.me';
-    document.getElementById('footer').innerHTML = `<a href="https://${mainSite}">${mainSite}</a>`;
+    --></main>
+    <footer id="footer"></footer>
+    <button class="rehang" type="button" hidden>Hang them back</button>
+    <script>
+      const host = window.location.hostname;
+      const mainSite = host.includes('fakhrusy.com') ? 'fakhrusy.com' : 'fahru.me';
+      document.getElementById('footer').innerHTML = `<a href="https://${mainSite}">${mainSite}</a>`;
 
-    // Hovering a card (or reaching it with the keyboard) plays a clip of the piece over its image.
-    document.querySelectorAll('.project').forEach(card => {
-      const video = card.querySelector('.project-video');
-      let active = false;
+      // Hovering a card (or reaching it with the keyboard) plays a clip of the piece over its image.
+      document.querySelectorAll('.project').forEach(card => {
+        const video = card.querySelector('.project-video');
+        let active = false;
 
-      const play = () => {
-        if (active) return;
-        active = true;
-        video.currentTime = 0;
-        video.play().catch(() => {}); // leaving early cancels play(), which is fine
-      };
-      const stop = () => {
-        active = false;
-        video.pause();
-        video.classList.remove('playing');
-      };
+        const play = () => {
+          if (active) return;
+          active = true;
+          video.currentTime = 0;
+          video.play().catch(() => {}); // leaving early cancels play(), which is fine
+        };
+        const stop = () => {
+          active = false;
+          video.pause();
+          video.classList.remove('playing');
+        };
 
-      // Show the clip only once it is really running, so a slow download never shows a blank card.
-      video.addEventListener('playing', () => video.classList.toggle('playing', active));
-      card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') play(); });
-      card.addEventListener('pointerleave', stop);
-      card.addEventListener('focus', () => { if (card.matches(':focus-visible')) play(); });
-      card.addEventListener('blur', stop);
-    });
-  </script>
-  <script src="./vendor/planck.min.js"></script>
-  <script src="./gallery-physics.js"></script>
-</body>
+        // Show the clip only once it is really running, so a slow download never shows a blank card.
+        video.addEventListener('playing', () => video.classList.toggle('playing', active));
+        card.addEventListener('pointerenter', e => {
+          if (e.pointerType === 'mouse') play();
+        });
+        card.addEventListener('pointerleave', stop);
+        card.addEventListener('focus', () => {
+          if (card.matches(':focus-visible')) play();
+        });
+        card.addEventListener('blur', stop);
+      });
+    </script>
+    <script src="./vendor/planck.min.js"></script>
+    <script src="./gallery-physics.js"></script>
+  </body>
 </html>
