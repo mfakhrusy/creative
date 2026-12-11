@@ -1,7 +1,8 @@
 // The paintings are real objects: each hangs from its nail by a wire, and you
 // can swing it, lift it off the nail, throw it, and knock it into the others.
 //
-// planck.js (a port of Box2D) moves the paintings and makes them collide. The
+// planck.js (a port of Box2D) moves the paintings and makes them collide, by the
+// carved edges of their frames (frame-shape.js). The
 // wire is two things at once:
 //   - for the painting, a string of fixed length looped over the nail. It can
 //     only pull, never push, and the painting can slide along it, so a painting
@@ -34,6 +35,7 @@
     hanging: card.querySelector('.hanging'),
     painting: card.querySelector('.painting'),
     nail: card.querySelector('.nail'),
+    shape: null, // the convex pieces of its frame, see frame-shape.js
   }));
 
   let world, builtWidth;
@@ -89,6 +91,10 @@
     render();
   }
 
+  function traceFrame(p) {
+    p.shape ??= frameShape(p.card.querySelector('.frame'));
+  }
+
   function hang(p) {
     const box = onPage(p.painting);
     const card = onPage(p.hanging);
@@ -101,10 +107,19 @@
       position: vec(p.home.x, p.home.y),
     });
     setHooked(p, true);
-    p.body.createFixture(new pl.Box(box.w / 2 / SCALE, box.h / 2 / SCALE), {
-      density: 1,
-      friction: 0.5,
-      restitution: 0.15,
+    // It collides with the carved edge of its frame...
+    traceFrame(p);
+    const shapes = p.shape
+      ? p.shape.map(piece => new pl.Polygon(piece.map(({ x, y }) => vec((x - 0.5) * box.w, y * box.w - box.h / 2))))
+      : [new pl.Box(box.w / 2 / SCALE, box.h / 2 / SCALE)];
+    shapes.forEach(shape => p.body.createFixture(shape, { friction: 0.5, restitution: 0.15 }));
+    // ...but it weighs as much as a plain board, and turns around its middle, which is
+    // what the wire counts on.
+    const mass = (box.w / SCALE) * (box.h / SCALE);
+    p.body.setMassData({
+      mass,
+      center: new pl.Vec2(0, 0),
+      I: (mass * (box.w ** 2 + box.h ** 2)) / 12 / SCALE ** 2,
     });
 
     // The screw eyes the wire is tied to, relative to the painting's centre (in pixels).
@@ -565,7 +580,12 @@
   });
 
   const ready = () =>
-    document.fonts.ready.then(() => {
+    document.fonts.ready.then(async () => {
+      // This takes a moment on a slow phone, so let the page do other things in between.
+      for (const p of pieces) {
+        traceFrame(p);
+        await new Promise(resolve => setTimeout(resolve));
+      }
       build();
       requestAnimationFrame(t => {
         last = t;
