@@ -2,6 +2,10 @@
 
 A gallery of creative coding pieces: plain HTML, CSS and JavaScript with no build step. Each piece has its own folder, and its card is in the root `index.html`.
 
+## Before committing
+
+Run `npm run format` (oxfmt) and `npm run lint` (oxlint), and `npm test` if you touched the flooding maze physics. `vendor/` holds third-party code and is left alone by both.
+
 ## Keep the hover recordings up to date
 
 Hovering a card plays `<piece>/preview.mp4`, a recording of the real piece. It does not update by itself.

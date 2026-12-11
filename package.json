@@ -2,19 +2,25 @@
   "name": "creative",
   "version": "1.0.0",
   "description": "A collection of creative coding experiments & animations",
+  "keywords": [
+    "animation",
+    "canvas",
+    "creative-coding"
+  ],
+  "license": "MIT",
+  "author": "",
   "scripts": {
     "dev": "python3 -m http.server 8010",
     "record": "node record-previews.js",
-    "deploy": "npx wrangler pages deploy . --project-name=creative"
+    "deploy": "npx wrangler pages deploy . --project-name=creative",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "node --test flooding-maze/fluid.test.js"
   },
-  "keywords": [
-    "creative-coding",
-    "animation",
-    "canvas"
-  ],
-  "author": "",
-  "license": "MIT",
   "devDependencies": {
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "puppeteer-core": "26.1.0"
   }
 }
