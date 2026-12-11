@@ -520,7 +520,14 @@
   const release = e => {
     if (!press || e.pointerId !== press.id) return;
     clearTimeout(press.timer);
-    if (press.dragged) press.piece.justDragged = true;
+    if (press.dragged) {
+      const p = press.piece;
+      p.justDragged = true;
+      // Let go away from the painting, and no click follows. Don't swallow the next one.
+      setTimeout(() => {
+        p.justDragged = false;
+      }, 100);
+    }
     press = null;
     endDrag();
   };
