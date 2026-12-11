@@ -1,0 +1,417 @@
+// The paintings are real objects: each hangs from its nail by a wire, and you
+// can swing it, lift it off the nail, throw it, and knock it into the others.
+//
+// planck.js (a port of Box2D) moves the paintings and makes them collide. The
+// wire is two things at once:
+//   - for the painting, a string of fixed length looped over the nail. It can
+//     only pull, never push, and the painting can slide along it, so a painting
+//     that is knocked ends up hanging crooked, like a real one;
+//   - for the eye, a rope of small points and sticks tied to both screw eyes,
+//     which drapes over the nail, goes slack, and dangles under a falling painting.
+// The wire comes off the nail once the nail is no longer inside the loop the
+// wire makes with the frame, for example when you lift the painting high enough,
+// or when you pull it hard.
+//
+// The world is the whole page, in page pixels, with the skirting board as floor.
+
+(() => {
+  const pl = planck;
+
+  const SCALE = 100;            // page pixels per world unit
+  const GRAVITY = 98;           // a 580px painting falls like a 0.6m one would (1m ≈ 1000px)
+  const STEP = 1 / 240;
+  const ROPE_POINTS = 28;
+  const NAIL_RADIUS = 3;        // the shank the wire rests on
+const NAIL_GRIP = 0.8;        // friction of the wire on the nail, as a share of its tension
+  const YANK = 3;               // pull the wire this many times tighter than the painting's weight and it comes off the nail
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wireLayer = document.querySelector('.wires');
+  const rehangButton = document.querySelector('.rehang');
+
+  const pieces = [...document.querySelectorAll('.project')].map(card => ({
+    card,
+    hanging: card.querySelector('.hanging'),
+    painting: card.querySelector('.painting'),
+    nail: card.querySelector('.nail'),
+  }));
+
+  let world, builtWidth;
+  let press = null;   // a pointer is down on a painting, maybe about to drag it
+  let drag = null;    // a painting is being dragged
+  let topZ = 1;
+
+  const vec = (x, y) => new pl.Vec2(x / SCALE, y / SCALE);
+  const onPage = el => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
+  };
+
+  // ---- Building the room ----
+
+  function build() {
+    builtWidth = innerWidth;
+    endDrag();
+    pieces.forEach(p => {
+      p.painting.style.transform = '';
+      p.painting.style.zIndex = '';
+    });
+
+    world = new pl.World({ gravity: new pl.Vec2(0, GRAVITY) });
+    const ground = world.createBody();
+    world.ground = ground;
+
+    // The skirting board, the ceiling and the two sides of the page.
+    const width = document.documentElement.clientWidth;
+    const floor = onPage(document.querySelector('footer')).y;
+    world.floor = floor;
+    world.width = width;
+    const side = (a, b) => ground.createFixture(new pl.Edge(vec(...a), vec(...b)), { friction: 0.6 });
+    side([0, floor], [width, floor]);
+    side([0, 0], [width, 0]);
+    side([0, 0], [0, floor]);
+    side([width, 0], [width, floor]);
+
+    pieces.forEach(hang);
+
+    // Let everything settle before anyone sees it.
+    for (let i = 0; i < 240; i++) step();
+    pieces.forEach(p => {
+      p.rest = p.body.getPosition().clone();
+      p.restAngle = p.body.getAngle();
+    });
+
+    const size = onPage(document.documentElement);
+    wireLayer.setAttribute('width', size.w);
+    wireLayer.setAttribute('height', Math.max(size.h, floor));
+    render();
+  }
+
+  function hang(p) {
+    const box = onPage(p.painting);
+    const card = onPage(p.hanging);
+    const nail = onPage(p.nail);
+    p.home = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    p.nailAt = { x: nail.x + nail.w / 2, y: nail.y + nail.h / 2 };
+
+    p.body = world.createBody({
+      type: 'dynamic',
+      position: vec(p.home.x, p.home.y),
+    });
+    setHooked(p, true);
+    p.body.createFixture(new pl.Box(box.w / 2 / SCALE, box.h / 2 / SCALE), {
+      density: 1, friction: 0.5, restitution: 0.15,
+    });
+
+    // The screw eyes the wire is tied to, relative to the painting's centre (in pixels).
+    const left = { x: card.x + card.w * 0.22, y: card.y + 112 };
+    const right = { x: card.x + card.w * 0.78, y: card.y + 112 };
+    p.eyes = [left, right].map(e => ({ x: e.x - p.home.x, y: e.y - p.home.y }));
+
+    const over = { x: p.nailAt.x, y: p.nailAt.y - NAIL_RADIUS };
+    p.wireLength = Math.hypot(over.x - left.x, over.y - left.y) + Math.hypot(right.x - over.x, right.y - over.y);
+
+    // The rope you see starts out exactly where the wire is: up to the nail and down again.
+    p.rope = [];
+    for (let i = 0; i < ROPE_POINTS; i++) {
+      const t = i / (ROPE_POINTS - 1) * p.wireLength;
+      const firstHalf = Math.hypot(over.x - left.x, over.y - left.y);
+      const [from, to, s] = t <= firstHalf
+        ? [left, over, t / firstHalf]
+        : [over, right, (t - firstHalf) / (p.wireLength - firstHalf)];
+      const x = from.x + (to.x - from.x) * s;
+      let y = from.y + (to.y - from.y) * s;
+      // Near the nail, lift the rope clear of it, or the piece across the top
+      // would cut through the nail and be pushed out underneath.
+      if (Math.abs(x - p.nailAt.x) < p.wireLength / (ROPE_POINTS - 1)) y = Math.min(y, p.nailAt.y - NAIL_RADIUS - 1.5);
+      p.rope.push({ x, y, oldX: x, oldY: y });
+    }
+  }
+
+  // A painting on its nail rubs against the wall, so it soon stops swinging.
+  // One flying through the air hardly slows down.
+  function setHooked(p, hooked) {
+    p.hooked = hooked;
+    p.body.setLinearDamping(hooked ? 0.8 : 0.05);
+    p.body.setAngularDamping(hooked ? 1.2 : 0.1);
+  }
+
+  // Where a screw eye is now, in page pixels.
+  function eye(p, i) {
+    const at = p.body.getWorldPoint(vec(p.eyes[i].x, p.eyes[i].y));
+    return { x: at.x * SCALE, y: at.y * SCALE };
+  }
+
+  // ---- The wire pulling on the painting ----
+
+  // A string of fixed length from one eye, over the nail, to the other eye:
+  // the two straight pieces together can never be longer than the wire.
+  function pullWire(p) {
+    const body = p.body;
+    p.tension = 0;
+    if (!p.hooked || !body.isAwake()) return;
+
+    const centre = body.getPosition();
+    const nail = vec(p.nailAt.x, p.nailAt.y);
+    let stretch = -p.wireLength / SCALE;
+    // How the painting's motion lengthens the wire (lin, turn), and how it
+    // slides the wire over the nail, one side getting longer and the other shorter.
+    let linX = 0, linY = 0, turn = 0;
+    let slideX = 0, slideY = 0, slideTurn = 0;
+    for (let i = 0; i < 2; i++) {
+      const at = body.getWorldPoint(vec(p.eyes[i].x, p.eyes[i].y));
+      const dx = nail.x - at.x, dy = nail.y - at.y;
+      const length = Math.hypot(dx, dy) || 1e-9;
+      const ux = dx / length, uy = dy / length;      // from the eye towards the nail
+      const rx = at.x - centre.x, ry = at.y - centre.y;
+      const sign = i === 0 ? 1 : -1;
+      stretch += length;
+      linX -= ux;
+      linY -= uy;
+      turn -= rx * uy - ry * ux;
+      slideX -= sign * ux;
+      slideY -= sign * uy;
+      slideTurn -= sign * (rx * uy - ry * ux);
+    }
+    if (stretch < 0) return;   // slack: the wire does nothing
+
+    const mass = body.getMass(), inertia = body.getInertia();
+    const effective = (linX * linX + linY * linY) / mass + turn * turn / inertia;
+    const push = (ix, iy, it, impulse) => {
+      const v = body.getLinearVelocity();
+      body.setLinearVelocity(new pl.Vec2(v.x + ix * impulse / mass, v.y + iy * impulse / mass));
+      body.setAngularVelocity(body.getAngularVelocity() + it * impulse / inertia);
+    };
+    const speed = (ix, iy, it) => {
+      const v = body.getLinearVelocity();
+      return ix * v.x + iy * v.y + it * body.getAngularVelocity();
+    };
+
+    // Stop the painting moving further out...
+    let tension = 0;
+    const outward = speed(linX, linY, turn);
+    if (outward > 0) {
+      tension = outward / effective;
+      push(linX, linY, turn, -tension);
+    }
+    p.tension = tension / STEP;   // as a force
+
+    // ...hold the wire where it is on the nail, as far as friction can, the
+    // tighter the wire the more...
+    const slideEffective = (slideX * slideX + slideY * slideY) / mass + slideTurn * slideTurn / inertia;
+    const sliding = speed(slideX, slideY, slideTurn);
+    const grip = Math.max(-NAIL_GRIP * tension, Math.min(NAIL_GRIP * tension, -sliding / slideEffective));
+    push(slideX, slideY, slideTurn, grip);
+
+    // ...and pull it back to where the wire is exactly taut.
+    const move = -stretch / effective;
+    body.setTransform(
+      new pl.Vec2(centre.x + linX * move / mass, centre.y + linY * move / mass),
+      body.getAngle() + turn * move / inertia,
+    );
+  }
+
+  // ---- The wire you see ----
+
+  function moveRope(p) {
+    const rope = p.rope;
+    const segment = p.wireLength * 1.01 / (ROPE_POINTS - 1);
+    const gravity = GRAVITY * SCALE * STEP * STEP;
+    for (const r of rope) {
+      const vx = (r.x - r.oldX) * 0.99, vy = (r.y - r.oldY) * 0.99;
+      r.oldX = r.x;
+      r.oldY = r.y;
+      r.x += vx;
+      r.y += vy + gravity;
+    }
+    const a = eye(p, 0), b = eye(p, 1);
+    for (let round = 0; round < 12; round++) {
+      Object.assign(rope[0], a);
+      Object.assign(rope[rope.length - 1], b);
+      for (let i = 0; i < rope.length - 1; i++) {
+        const r = rope[i], s = rope[i + 1];
+        const dx = s.x - r.x, dy = s.y - r.y;
+        const d = Math.hypot(dx, dy) || 1e-9;
+        const push = (d - segment) / d / 2;
+        const firstFixed = i === 0, lastFixed = i + 1 === rope.length - 1;
+        const kr = firstFixed ? 0 : lastFixed ? 2 : 1;
+        const ks = lastFixed ? 0 : firstFixed ? 2 : 1;
+        r.x += dx * push * kr; r.y += dy * push * kr;
+        s.x -= dx * push * ks; s.y -= dy * push * ks;
+      }
+      // The wire cannot pass through the nail it hangs on, not even between two points.
+      if (p.hooked) {
+        const n = p.nailAt, clear = NAIL_RADIUS + 1;
+        for (let i = 0; i < rope.length - 1; i++) {
+          const r = rope[i], s = rope[i + 1];
+          const sx = s.x - r.x, sy = s.y - r.y;
+          const t = Math.max(0, Math.min(1, ((n.x - r.x) * sx + (n.y - r.y) * sy) / (sx * sx + sy * sy || 1e-9)));
+          const cx = r.x + sx * t - n.x, cy = r.y + sy * t - n.y;
+          const d = Math.hypot(cx, cy);
+          if (d >= clear) continue;
+          // Push the wire out from the nail; straight up if it is right on it.
+          const [ox, oy] = d > 1e-6 ? [cx / d * (clear - d), cy / d * (clear - d)] : [0, -clear];
+          if (i > 0) { r.x += ox; r.y += oy; }
+          if (i + 1 < rope.length - 1) { s.x += ox; s.y += oy; }
+        }
+      }
+      for (const r of rope) r.y = Math.min(r.y, world.floor - 1);
+    }
+    Object.assign(rope[0], a);
+    Object.assign(rope[rope.length - 1], b);
+  }
+
+  // The wire is on the nail as long as the nail is inside the loop of wire and frame.
+  function stillHooked(p) {
+    const loop = p.rope;   // closed by the frame, from the last point back to the first
+    const { x, y } = p.nailAt;
+    let inside = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const a = loop[i], b = loop[j];
+      if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  // ---- Running ----
+
+  function step() {
+    if (drag) drag.joint.setTarget(pointerWorld(press.x, press.y));
+    world.step(STEP, 10, 4);
+    pieces.forEach(p => {
+      pullWire(p);
+      // Pulling a painting hard against its wire yanks the wire off the nail.
+      if (drag && drag.piece === p && p.hooked && p.tension > YANK * drag.weight) setHooked(p, false);
+      if (p.body.isAwake()) {
+        moveRope(p);
+        if (p.hooked && !stillHooked(p)) setHooked(p, false);
+      }
+    });
+  }
+
+  function render() {
+    let wires = '';
+    pieces.forEach(p => {
+      const at = p.body.getPosition();
+      const dx = at.x * SCALE - p.home.x;
+      const dy = at.y * SCALE - p.home.y;
+      p.painting.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${p.body.getAngle().toFixed(5)}rad)`;
+      wires += 'M' + p.rope.map(r => `${r.x.toFixed(1)} ${r.y.toFixed(1)}`).join('L');
+    });
+    wireLayer.innerHTML = `<path d="${wires}"/>`;
+
+    rehangButton.hidden = !pieces.some(p => !p.hooked
+      || pl.Vec2.distance(p.body.getPosition(), p.rest) * SCALE > 40
+      || Math.abs(p.body.getAngle() - p.restAngle) > 0.35);
+  }
+
+  let last = 0, owed = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    owed = Math.min(owed + (now - last) / 1000, 0.05);
+    last = now;
+    if (!world || !(drag || pieces.some(p => p.body.isAwake()))) { owed = 0; return; }
+    while (owed >= STEP) {
+      step();
+      owed -= STEP;
+    }
+    render();
+  }
+
+  // ---- Dragging ----
+
+  function pointerWorld(clientX, clientY) {
+    return vec(clientX + scrollX, clientY + scrollY);
+  }
+
+  function startDrag() {
+    const p = press.piece;
+    const mass = p.body.getMass();
+    drag = {
+      piece: p,
+      weight: mass * GRAVITY,
+      joint: world.createJoint(new pl.MouseJoint({
+        maxForce: 30 * mass * GRAVITY,
+        frequencyHz: 6,
+        dampingRatio: 0.9,
+      }, world.ground, p.body, pointerWorld(press.startX, press.startY))),
+    };
+    press.dragged = true;
+    p.body.setAwake(true);
+    p.painting.style.zIndex = ++topZ;
+    document.body.classList.add('dragging');
+  }
+
+  function endDrag() {
+    if (drag && world) world.destroyJoint(drag.joint);
+    drag = null;
+    document.body.classList.remove('dragging');
+  }
+
+  pieces.forEach(p => {
+    p.card.draggable = false;
+    p.card.querySelectorAll('img').forEach(img => { img.draggable = false; });
+
+    p.painting.addEventListener('pointerdown', e => {
+      if (!world || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      press = { piece: p, id: e.pointerId, type: e.pointerType, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY, dragged: false };
+      // A finger has to rest on a painting for a moment before it picks it up,
+      // so that swiping over the paintings still scrolls the page.
+      if (e.pointerType !== 'mouse') {
+        press.timer = setTimeout(() => { if (press && !press.dragged) startDrag(); }, 300);
+      }
+    });
+
+    // A drag is not a click on the link.
+    p.card.addEventListener('click', e => {
+      if (p.justDragged) { e.preventDefault(); p.justDragged = false; }
+    }, true);
+
+    // Brushing past a painting that hangs still sets it swinging a little.
+    p.card.addEventListener('pointerenter', e => {
+      if (reducedMotion || !world || e.pointerType !== 'mouse' || drag || !p.hooked) return;
+      p.body.applyAngularImpulse(p.body.getInertia() * 0.25 * (Math.random() < 0.5 ? -1 : 1), true);
+    });
+  });
+
+  addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    press.x = e.clientX;
+    press.y = e.clientY;
+    const moved = Math.hypot(press.x - press.startX, press.y - press.startY);
+    if (!press.dragged) {
+      if (press.type === 'mouse' && moved > 5) startDrag();
+      else if (press.type !== 'mouse' && moved > 8) { clearTimeout(press.timer); press = null; }
+    }
+  });
+
+  const release = e => {
+    if (!press || e.pointerId !== press.id) return;
+    clearTimeout(press.timer);
+    if (press.dragged) press.piece.justDragged = true;
+    press = null;
+    endDrag();
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  // While a finger holds a painting, the page must not scroll or open a menu.
+  addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+  addEventListener('contextmenu', e => { if (press) e.preventDefault(); });
+
+  rehangButton.addEventListener('click', build);
+
+  // The layout only changes with the width (the height changes as phone toolbars come and go).
+  let resizeTimer;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (innerWidth !== builtWidth) build(); }, 200);
+  });
+
+  const ready = () => document.fonts.ready.then(() => {
+    build();
+    requestAnimationFrame(t => { last = t; frame(t); });
+  });
+  if (document.readyState === 'complete') ready();
+  else addEventListener('load', ready);
+})();
