@@ -228,6 +228,41 @@
         text-wrap: balance;
       }
 
+      /* A card whose description is a link of its own, exactly over where the text would be. */
+      .with-link {
+        position: relative;
+        width: var(--width);
+        max-width: 100%;
+      }
+
+      .with-link .project {
+        display: block;
+      }
+
+      .with-link .project-desc {
+        visibility: hidden;
+      }
+
+      .site-link {
+        position: absolute;
+        bottom: 13px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #2a1a06;
+        font-size: 1rem;
+        line-height: 1.35;
+        text-underline-offset: 3px;
+      }
+
+      .site-link:hover {
+        color: #7a2a12;
+      }
+
+      .site-link:focus-visible {
+        outline: 2px solid #2a1a06;
+        outline-offset: 2px;
+      }
+
       /* Puts every painting back on its nail. Shown once one has moved. */
       .rehang {
         position: fixed;
@@ -398,6 +433,39 @@
           <p class="project-desc">Water simulated with SPH floods a maze. Turn the maze and watch it slosh around.</p>
         </div>
       </a>
+      <!-- A link can't be inside another link, so the one to the site lies on top of the plaque. -->
+      <div class="with-link" style="--width: 580px">
+        <a
+          href="./mandelbrot/"
+          class="project"
+          style="--frame: url(./frames/cassetta.webp); --opening: 17.5% 12.8% 17.9% 12.9%"
+        >
+          <div class="hanging">
+            <span class="nail"></span>
+            <div class="painting">
+              <div class="picture">
+                <img src="./mandelbrot/image.png" alt="Mandelbrot" class="project-image" />
+                <video
+                  src="./mandelbrot/preview.mp4"
+                  class="project-video"
+                  muted
+                  loop
+                  playsinline
+                  preload="none"
+                  aria-hidden="true"
+                  tabindex="-1"
+                ></video>
+              </div>
+              <img src="./frames/cassetta.webp" alt="" width="1100" height="808" class="frame" />
+            </div>
+          </div>
+          <div class="plaque">
+            <h2 class="project-title">Mandelbrot</h2>
+            <p class="project-desc">mandelbrot.fahru.me</p>
+          </div>
+        </a>
+        <a href="https://mandelbrot.fahru.me/" target="_blank" rel="noopener" class="site-link">mandelbrot.fahru.me</a>
+      </div>
       <!-- Hidden for now, until the piece gets a better look. The page is still at /open-to-work/.
     <a href="./open-to-work/" class="project" style="--frame: url(./frames/cassetta.webp); --width: 580px; --opening: 17.5% 12.8% 17.9% 12.9%">
       <div class="hanging">

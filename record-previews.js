@@ -19,6 +19,7 @@ const SITE = 'http://localhost:8010';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 // `size` is the window, always 3:2. `hide` is CSS for the recording only.
+// `url` is for a piece that is a site of its own.
 // `setup` runs once and `draw` runs before each frame, both inside the page.
 // There, nextFrame(time) runs whatever the page last gave requestAnimationFrame.
 // `quality` is ffmpeg's crf: lower looks better and makes a bigger file.
@@ -117,6 +118,51 @@ const PIECES = {
       renderer.draw(fluid, { angle, ...camera }, view);
     },
   },
+
+  // A site of its own, zooming in forever. It never repeats either, so it dissolves
+  // like the recursive grid. It starts where the site starts, like image.png. Recorded
+  // at twice the size, because the fine noise would make a big file.
+  mandelbrot: {
+    url: 'https://mandelbrot.fahru.me/',
+    size: [1440, 960],
+    fps: 30,
+    frames: 360,
+    quality: 32,
+    hide: '.controls { display: none !important }',
+    setup: async () => {
+      // The site works out where to zoom in a worker, so wait for its first frame.
+      while (!fractal.state().frames) {
+        nextFrame(1);
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      const { depth, speed } = fractal.state();
+      const real = document.getElementById('fractal');
+      // Scrolls to where the zoom is after some seconds, and draws that. The time given to
+      // nextFrame stays the same, so the site doesn't zoom by itself.
+      window.drawAt = seconds => {
+        const wanted = depth + seconds * speed;
+        for (let left; Math.abs((left = wanted - fractal.state().depth)) > 1e-6;) {
+          real.dispatchEvent(new WheelEvent('wheel', { deltaY: -Math.max(-1, Math.min(1, left)) / 0.003 }));
+        }
+        nextFrame(1);
+      };
+      window.real = real;
+      window.copy = document.createElement('canvas');
+      copy.width = real.width;
+      copy.height = real.height;
+      copy.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0';
+      document.body.append(copy);
+    },
+    draw: i => {
+      const dissolve = Math.max(0, (i - 330) / 30);
+      if (dissolve > 0) {
+        drawAt((i - 360) / 30);
+        copy.getContext('2d').drawImage(real, 0, 0);
+      }
+      copy.style.opacity = dissolve;
+      drawAt(i / 30);
+    },
+  },
 };
 
 async function record(browser, name) {
@@ -137,7 +183,7 @@ async function record(browser, name) {
       return 1;
     };
   });
-  await page.goto(`${SITE}/${name}/`, { waitUntil: 'networkidle0' });
+  await page.goto(piece.url || `${SITE}/${name}/`, { waitUntil: 'networkidle0' });
   await page.addStyleTag({ content: piece.hide });
   await page.evaluate(piece.setup);
 

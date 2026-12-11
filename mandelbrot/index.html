@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mandelbrot</title>
+    <meta name="description" content="An endless zoom into the Mandelbrot set, computed live in your browser." />
+    <link rel="preconnect" href="https://mandelbrot.fahru.me" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      /* Until the site has loaded you see a picture of how it starts, so that the flight
+       from the gallery (portal.js) doesn't go into an empty page. */
+      body {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        background: #090d12 url(image.png) center / cover no-repeat;
+        font-family: system-ui, sans-serif;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: none;
+        opacity: 0;
+        transition: opacity 0.5s ease 0.3s; /* it needs a moment after loading to draw */
+      }
+      iframe.loaded {
+        opacity: 1;
+      }
+      .back {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: rgba(9, 13, 18, 0.65);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 14px;
+        text-decoration: none;
+      }
+      .back:hover {
+        background: rgba(9, 13, 18, 0.9);
+      }
+    </style>
+    <script src="../portal.js"></script>
+  </head>
+  <body>
+    <!-- A site of its own. If its headers have a frame-ancestors rule, that has to allow this site. -->
+    <iframe
+      src="https://mandelbrot.fahru.me/"
+      title="Mandelbrot"
+      allow="fullscreen"
+      onload="this.classList.add('loaded')"
+    ></iframe>
+    <a href="/" class="back">← Back</a>
+  </body>
+</html>
