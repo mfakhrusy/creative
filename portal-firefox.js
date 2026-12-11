@@ -37,7 +37,8 @@
     .flying .portal, .flying .portal iframe, .flying .portal-frame, .flying body { will-change: transform; }
 
     html:has(body.inside) { overflow: hidden; background: #551a22; }
-    body.inside { overflow: visible; transform-origin: 0 0; background: none; pointer-events: none; }
+    body.inside { overflow: visible; transform-origin: 0 0; background: none; }
+    body.inside * { pointer-events: none; }
     body.inside .rehang { visibility: hidden; }
     body.inside .wires { display: none; }
     html:not(.flying) body.inside { visibility: hidden; }

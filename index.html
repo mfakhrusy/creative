@@ -4,9 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Creative Gallery</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica:ital@0;1&display=swap" rel="stylesheet" />
+    <link href="./fonts/im-fell-dw-pica.css" rel="stylesheet" />
+    <script>
+      // Unpack the font now, or Chrome only does so once it has text to draw.
+      document.fonts.load("1em 'IM Fell DW Pica'");
+      document.fonts.load("italic 1em 'IM Fell DW Pica'");
+    </script>
     <style>
       * {
         margin: 0;
@@ -69,6 +72,12 @@
         color: inherit;
         text-decoration: none;
         outline: none;
+        pointer-events: none; /* not the wall where the painting hung, only the painting and the plaque */
+      }
+
+      .painting,
+      .plaque {
+        pointer-events: auto;
       }
 
       /* The pool of light on the wall around each piece. */
@@ -139,10 +148,12 @@
         inset: -12%;
         background: var(--shadow) 0 0 / 100% 100%;
         transform: translateY(18px);
+        pointer-events: none;
       }
 
       body.dragging,
-      body.dragging .painting {
+      body.dragging .painting,
+      body.dragging .picture {
         cursor: grabbing;
       }
 
@@ -151,6 +162,7 @@
         display: block;
         width: 100%;
         height: auto;
+        pointer-events: none; /* so that you can click the picture behind it */
       }
 
       /* The piece sits behind the frame. --opening is where the hole in the frame
@@ -160,6 +172,7 @@
         inset: var(--opening);
         overflow: hidden;
         background: #111;
+        cursor: pointer;
       }
 
       .project-image,
@@ -347,6 +360,7 @@
       rococo.webp    about 1750   commons.wikimedia.org/wiki/File:Swept_frame_MET_86AP_331R3.jpg
       leaves.webp    1600-40      commons.wikimedia.org/wiki/File:Reverse_frame_MET_DT3600.jpg
   -->
+    <!-- decoding="sync": a painting is never drawn without its frame or its picture, if they are there. -->
     <main class="gallery">
       <a
         href="./recursive-grid/"
@@ -357,7 +371,7 @@
           <span class="nail"></span>
           <div class="painting">
             <div class="picture">
-              <img src="./recursive-grid/image.png" alt="Recursive Grid" class="project-image" />
+              <img src="./recursive-grid/image.png" alt="Recursive Grid" decoding="sync" class="project-image" />
               <video
                 src="./recursive-grid/preview.mp4"
                 class="project-video"
@@ -369,7 +383,7 @@
                 tabindex="-1"
               ></video>
             </div>
-            <img src="./frames/swept.webp" alt="" width="1100" height="917" class="frame" />
+            <img src="./frames/swept.webp" alt="" width="1100" height="917" decoding="sync" class="frame" />
           </div>
         </div>
         <div class="plaque">
@@ -386,7 +400,7 @@
           <span class="nail"></span>
           <div class="painting">
             <div class="picture">
-              <img src="./rotating-3d-room/image.png" alt="Rotating 3D Room" class="project-image" />
+              <img src="./rotating-3d-room/image.png" alt="Rotating 3D Room" decoding="sync" class="project-image" />
               <video
                 src="./rotating-3d-room/preview.mp4"
                 class="project-video"
@@ -398,7 +412,7 @@
                 tabindex="-1"
               ></video>
             </div>
-            <img src="./frames/rococo.webp" alt="" width="922" height="1100" class="frame" />
+            <img src="./frames/rococo.webp" alt="" width="922" height="1100" decoding="sync" class="frame" />
           </div>
         </div>
         <div class="plaque">
@@ -415,7 +429,7 @@
           <span class="nail"></span>
           <div class="painting">
             <div class="picture">
-              <img src="./flooding-maze/image.png" alt="Flooding Maze" class="project-image" />
+              <img src="./flooding-maze/image.png" alt="Flooding Maze" decoding="sync" class="project-image" />
               <video
                 src="./flooding-maze/preview.mp4"
                 class="project-video"
@@ -427,7 +441,7 @@
                 tabindex="-1"
               ></video>
             </div>
-            <img src="./frames/leaves.webp" alt="" width="1100" height="910" class="frame" />
+            <img src="./frames/leaves.webp" alt="" width="1100" height="910" decoding="sync" class="frame" />
           </div>
         </div>
         <div class="plaque">
@@ -446,7 +460,7 @@
             <span class="nail"></span>
             <div class="painting">
               <div class="picture">
-                <img src="./mandelbrot/image.png" alt="Mandelbrot" class="project-image" />
+                <img src="./mandelbrot/image.png" alt="Mandelbrot" decoding="sync" class="project-image" />
                 <video
                   src="./mandelbrot/preview.mp4"
                   class="project-video"
@@ -458,7 +472,7 @@
                   tabindex="-1"
                 ></video>
               </div>
-              <img src="./frames/cassetta.webp" alt="" width="1100" height="808" class="frame" />
+              <img src="./frames/cassetta.webp" alt="" width="1100" height="808" decoding="sync" class="frame" />
             </div>
           </div>
           <div class="plaque">
@@ -474,10 +488,10 @@
         <span class="nail"></span>
         <div class="painting">
           <div class="picture">
-            <img src="./open-to-work/image.png" alt="Open To Work" class="project-image">
+            <img src="./open-to-work/image.png" alt="Open To Work" decoding="sync" class="project-image">
             <video src="./open-to-work/preview.mp4" class="project-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
           </div>
-          <img src="./frames/cassetta.webp" alt="" width="1100" height="808" class="frame">
+          <img src="./frames/cassetta.webp" alt="" width="1100" height="808" decoding="sync" class="frame">
         </div>
       </div>
       <div class="plaque">
@@ -488,6 +502,52 @@
     --></main>
     <footer id="footer"></footer>
     <button class="rehang" type="button" hidden>Hang them back</button>
+    <script>
+      // The paintings are where you left them from the very first moment. gallery-physics.js
+      // saved that, but it can only start once everything has loaded, so until then this
+      // puts the paintings and their wires there. It has to be inline, above the other scripts.
+      (() => {
+        let saved;
+        try {
+          saved = JSON.parse(localStorage.getItem('gallery-paintings'));
+        } catch {
+          /* no storage here */
+        }
+        if (saved?.width !== innerWidth) return;
+
+        const left = [...document.querySelectorAll('.project')]
+          .map(card => ({ painting: card.querySelector('.painting'), at: saved.pieces[card.getAttribute('href')] }))
+          .filter(({ at }) => at);
+        const wires = document.querySelector('.wires');
+        const wire = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        wire.classList.add('saved'); // gallery-physics.js removes it when it takes over
+        wire.setAttribute('d', left.map(({ at }) => (at.rope.length ? `M${at.rope.join('L')}` : '')).join(''));
+        wires.append(wire);
+
+        const place = () => {
+          left.forEach(({ painting, at }) => {
+            painting.style.transform = '';
+            const home = painting.getBoundingClientRect();
+            const x = at.x * 100 - (home.left + scrollX + home.width / 2);
+            const y = at.y * 100 - (home.top + scrollY + home.height / 2);
+            painting.style.transform = `translate(${x}px, ${y}px) rotate(${at.angle}rad)`;
+            painting.style.zIndex = at.z || '';
+          });
+          wires.setAttribute('width', document.documentElement.clientWidth);
+          wires.setAttribute('height', document.body.offsetHeight);
+        };
+        place();
+        document.querySelector('.rehang').hidden = false;
+
+        // Their nails move a little when the font arrives, but the paintings shouldn't.
+        const observer = new ResizeObserver(() => {
+          if (wire.isConnected) place();
+          else observer.disconnect();
+        });
+        observer.observe(document.querySelector('header'));
+        observer.observe(document.querySelector('.gallery'));
+      })();
+    </script>
     <script>
       const host = window.location.hostname;
       const mainSite = host.includes('fakhrusy.com') ? 'fakhrusy.com' : 'fahru.me';

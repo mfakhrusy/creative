@@ -84,8 +84,9 @@
       p.rest = p.body.getPosition().clone();
       p.restAngle = p.body.getAngle();
     });
-    if (again && restore()) for (let i = 0; i < 120; i++) step();
+    if (again) restore();
 
+    wireLayer.querySelector('.saved')?.remove(); // see index.html
     const size = onPage(document.documentElement);
     wireLayer.setAttribute('width', size.w);
     wireLayer.setAttribute('height', Math.max(size.h, floor));
@@ -363,9 +364,9 @@
     try {
       saved = JSON.parse(localStorage.getItem(SAVED));
     } catch {
-      return false;
+      return;
     }
-    if (!saved || saved.width !== builtWidth) return false;
+    if (!saved || saved.width !== builtWidth) return;
     pieces.forEach(p => {
       const s = saved.pieces[p.card.getAttribute('href')];
       if (!s) return;
@@ -382,7 +383,6 @@
         topZ = Math.max(topZ, s.z);
       }
     });
-    return true;
   }
 
   // ---- Running ----
@@ -501,6 +501,13 @@
         }, 300);
       }
     });
+
+    // You hold a painting by its frame, and go in through the picture.
+    const onlyPicture = e => {
+      if (e.target.closest('.painting') && !e.target.closest('.picture')) e.preventDefault();
+    };
+    p.card.addEventListener('click', onlyPicture);
+    p.card.addEventListener('auxclick', onlyPicture); // the middle button
 
     // A drag is not a click on the link.
     p.card.addEventListener(
