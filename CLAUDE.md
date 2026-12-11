@@ -16,6 +16,6 @@ Hovering a card plays `<piece>/preview.mp4`, a recording of the real piece. It d
 2. Run `npm run record -- <piece>`, for example `npm run record -- recursive-grid`.
 3. Look at some frames of the new clip, and check that it still loops well.
 
-If the change affects timing, class names or variables that `record-previews.js` relies on, update the piece's entry there too. For a new gallery piece, add an entry there and a card in `index.html` with a `<video>` and a frame, like the other cards. Frames are in `frames/`; only use openly licensed photos, and note the source in the comment in `index.html`.
+If the change affects timing, class names or variables that `record-previews.js` relies on, update the piece's entry there too. For a new gallery piece, add an entry there and a card in `index.html` with a `<video>` and a frame, like the other cards. Set `--frame` in the card's `style` to the frame's image, or the painting has no shadow. Load `../portal.js` in the piece's `<head>`, without `defer`, or the flight through the frame won't play. If the piece is centred above its controls, point `data-controls` at them. Frames are in `frames/`, each with a `-large.webp` about 2700px wide, cropped exactly the same; only use openly licensed photos, and note the source in the comment in `index.html`.
 
 Changes that don't show in the clip (captions, buttons, comments) don't need a new recording.

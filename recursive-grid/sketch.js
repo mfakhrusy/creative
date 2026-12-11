@@ -34,6 +34,12 @@ let quality = 1; // goes down on a computer that can't keep up
 let reach; // from the centre of the screen to a corner
 const mouse = { x: 0, y: 0 }; // -1 to 1
 const lean = { x: 0, y: 0 }; // follows the mouse smoothly
+// Coming from the gallery, the mouse is still where it clicked the painting (see portal.js).
+// Lean that way from the start, or the view would slide there once the mouse moves.
+if (window.arrivedAt) {
+  lean.x = mouse.x = (window.arrivedAt.x / window.innerWidth) * 2 - 1;
+  lean.y = mouse.y = (window.arrivedAt.y / window.innerHeight) * 2 - 1;
+}
 
 function resize() {
   width = window.innerWidth;
