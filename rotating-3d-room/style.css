@@ -1,12 +1,25 @@
 :root {
-  --primary: #1a1a2e;
-  --secondary: #16213e;
-  --dark: #0f0f1a;
-  --accent: rgba(56, 189, 248, 0.15);
-  --grid-color: rgba(56, 189, 248, 0.08);
-  
-  --inner-primary: rgba(248, 113, 113, 0.3);
-  --inner-accent: rgba(248, 113, 113, 0.6);
+  /* The palette */
+  --dusk-blue: #3d5a80;
+  --powder-blue: #98c1d9;
+  --light-cyan: #e0fbfc;
+  --burnt-peach: #ee6c4d;
+  --jet-black: #293241;
+
+  /* The walls: panes of glass tinted in flat tones of dusk blue, one per side,
+     so the corners read crisply. Only the tint is see-through; the sheen and
+     the edges drawn on the glass are not. */
+  --wall-back: rgba(61, 90, 128, 0.3);     /* dusk blue */
+  --wall-side: rgba(52, 80, 122, 0.3);
+  --ceiling: rgba(47, 69, 102, 0.3);
+  --floor: rgba(38, 58, 87, 0.3);
+  --edge: 152, 193, 217;                   /* powder blue */
+  --tile-line: rgba(152, 193, 217, 0.05);
+
+  /* The cube and its light. */
+  --cube-face: var(--burnt-peach);
+  --cube-edge: #f7a58f;
+  --glow: 238, 108, 77;
 }
 
 * {
@@ -28,7 +41,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: #0a0a0f;
+  background: #1d2430;   /* a shade below jet black, so the room stands out */
   overflow: hidden;
   font-family: system-ui, -apple-system, sans-serif;
 }
@@ -39,13 +52,13 @@ body {
   left: 16px;
   z-index: 10;
   padding: 8px 12px;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(224, 251, 252, 0.75);
   font-size: 0.9rem;
   text-decoration: none;
 }
 
 .back-link:hover {
-  color: #fff;
+  color: var(--light-cyan);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -58,15 +71,18 @@ body {
   container-type: size;
 }
 
-/* Turning, the room is up to 1.41 times as wide and 1.55 times as tall as a wall. */
+/* The camera stands four rooms away. Any closer and it distorts like a wide
+   angle lens: the cube's near corner grows and it stops looking like a cube.
+   Seen from above and turning, the room is then up to about 1.55 times as
+   wide and 1.5 times as tall as a wall. */
 .stage {
-  --room-size: min(400px, 62cqw, 58cqh);
+  --room-size: min(440px, 60cqw, 62cqh);
   --inner-size: calc(var(--room-size) * 0.3);
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  perspective: calc(var(--room-size) * 2);
+  perspective: calc(var(--room-size) * 4);
 }
 
 .room {
@@ -77,22 +93,11 @@ body {
   animation: rotate 20s linear infinite;
 }
 
+/* You look down into the room from a little above, and it turns steadily
+   about its upright axis. */
 @keyframes rotate {
-  0% {
-    transform: rotateX(0deg) rotateY(0deg);
-  }
-  25% {
-    transform: rotateX(15deg) rotateY(90deg);
-  }
-  50% {
-    transform: rotateX(0deg) rotateY(180deg);
-  }
-  75% {
-    transform: rotateX(-15deg) rotateY(270deg);
-  }
-  100% {
-    transform: rotateX(0deg) rotateY(360deg);
-  }
+  from { transform: rotateX(-22deg) rotateY(0deg); }
+  to { transform: rotateX(-22deg) rotateY(360deg); }
 }
 
 .wall {
@@ -100,11 +105,35 @@ body {
   width: var(--room-size);
   height: var(--room-size);
   backface-visibility: visible;
-  border: 1px solid var(--accent);
-  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.5);
-  /* --fade is set every frame by script.js, so walls between you and the cube clear away. */
-  opacity: calc(var(--fade, 1) * var(--shown));
+  /* Edges are brighter on the near side of the room: see --outside below. */
+  border: 1px solid rgba(var(--edge), calc(0.22 + 0.4 * var(--outside, 0)));
+  opacity: var(--shown);
   transition: --shown 0.5s ease;
+}
+
+/* The shadow on a wall that you see at an angle; script.js sets --dim. */
+/* The two sides of a pane look a little different, so it is clear which walls
+   are near you and which are far. script.js sets --outside to 1 while you see
+   a pane's outside (it is between you and the cube) and 0 while you see its
+   inside. Outside, light catches the glass in a faint cool sheen; inside, the
+   glass takes a trace of the cube's warm colour. */
+.wall::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(135deg, rgba(224, 251, 252, calc(0.1 * var(--outside, 0))), transparent 55%),
+    radial-gradient(circle, rgba(var(--glow), calc(0.05 * (1 - var(--outside, 0)))), transparent 70%);
+  pointer-events: none;
+}
+
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #121821;
+  opacity: calc(0.3 * var(--dim, 0));
+  pointer-events: none;
 }
 
 .wall.hidden {
@@ -112,112 +141,81 @@ body {
   pointer-events: none;
 }
 
-.wall-content {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.wall-label {
-  font-size: calc(var(--room-size) * 0.06);
-  font-weight: 600;
-  color: rgba(56, 189, 248, 0.4);
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-}
-
 /* Back wall */
 .wall.back {
   transform: translateZ(calc(var(--room-size) / -2));
-  background: 
-    linear-gradient(var(--grid-color) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
-    linear-gradient(180deg, var(--dark) 0%, var(--primary) 50%, var(--secondary) 100%);
-  background-size: 10% 10%, 10% 10%, 100% 100%;
+  background: var(--wall-back);
 }
 
 /* Front wall */
 .wall.front {
   transform: translateZ(calc(var(--room-size) / 2)) rotateY(180deg);
-  background: 
-    linear-gradient(var(--grid-color) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
-    linear-gradient(180deg, var(--secondary) 0%, var(--primary) 50%, var(--dark) 100%);
-  background-size: 10% 10%, 10% 10%, 100% 100%;
+  background: var(--wall-back);
 }
 
 /* Left wall */
 .wall.left {
   transform: translateX(calc(var(--room-size) / -2)) rotateY(90deg);
-  background: 
-    linear-gradient(var(--grid-color) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
-    linear-gradient(90deg, var(--dark) 0%, var(--primary) 100%);
-  background-size: 10% 10%, 10% 10%, 100% 100%;
+  background: var(--wall-side);
 }
 
 /* Right wall */
 .wall.right {
   transform: translateX(calc(var(--room-size) / 2)) rotateY(-90deg);
-  background: 
-    linear-gradient(var(--grid-color) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
-    linear-gradient(-90deg, var(--dark) 0%, var(--primary) 100%);
-  background-size: 10% 10%, 10% 10%, 100% 100%;
+  background: var(--wall-side);
 }
 
 /* Floor */
 .wall.floor {
   transform: translateY(calc(var(--room-size) / 2)) rotateX(90deg);
-  background: 
-    linear-gradient(var(--accent) 1px, transparent 1px),
-    linear-gradient(90deg, var(--accent) 1px, transparent 1px),
-    linear-gradient(180deg, var(--primary) 0%, var(--secondary) 50%, var(--primary) 100%);
-  background-size: 10% 10%, 10% 10%, 100% 100%;
+  background:
+    linear-gradient(var(--tile-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tile-line) 1px, transparent 1px),
+    var(--floor);
+  background-size: 20% 20%, 20% 20%, 100% 100%;
 }
 
 /* Ceiling */
 .wall.ceiling {
   transform: translateY(calc(var(--room-size) / -2)) rotateX(-90deg);
-  background: 
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(180deg, var(--dark) 0%, var(--primary) 100%);
-  background-size: 15% 15%, 15% 15%, 100% 100%;
+  background: var(--ceiling);
 }
 
-/* Inner cube (tesseract) */
+/* The cube stands on a corner, its long diagonal straight up and down, and
+   turns about it: twice per turn of the room and the other way, so to you it
+   turns as fast as the room, in the opposite direction. */
 .inner-cube {
   position: absolute;
   width: var(--inner-size);
   height: var(--inner-size);
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
   transform-style: preserve-3d;
-  animation: inner-rotate 20s linear infinite reverse;
+  animation: spin 10s linear infinite;
 }
 
-@keyframes inner-rotate {
-  0% {
-    transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotateX(360deg) rotateY(360deg) rotateZ(360deg);
-  }
+@keyframes spin {
+  from { transform: translate(-50%, -50%) rotateY(0deg) rotateZ(54.7356deg) rotateY(45deg); }
+  to { transform: translate(-50%, -50%) rotateY(-360deg) rotateZ(54.7356deg) rotateY(45deg); }
 }
 
 .inner-face {
   position: absolute;
   width: var(--inner-size);
   height: var(--inner-size);
-  background: var(--inner-primary);
-  border: 2px solid var(--inner-accent);
+  background: var(--cube-face);
+  border: 1px solid var(--cube-edge);
   box-shadow: 
-    inset 0 0 30px rgba(248, 113, 113, 0.2),
-    0 0 20px rgba(248, 113, 113, 0.1);
+    inset 0 0 calc(var(--inner-size) * 0.12) rgba(var(--glow), 0.35);
+}
+
+/* The shadow on a face of the cube that you see at an angle; script.js sets --dim. */
+.inner-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #3a1d17;
+  opacity: var(--dim, 0);
 }
 
 .inner-face.back {
@@ -251,10 +249,10 @@ body {
   display: flex;
   gap: 1rem;
   align-items: center;
-  background: rgba(20, 20, 35, 0.9);
+  background: rgba(41, 50, 65, 0.92);
   padding: 1rem 1.5rem;
   border-radius: 12px;
-  border: 1px solid rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(152, 193, 217, 0.25);
   backdrop-filter: blur(10px);
   z-index: 10;
   flex-wrap: wrap;
@@ -263,9 +261,9 @@ body {
 }
 
 .controls button {
-  background: rgba(56, 189, 248, 0.2);
-  color: rgba(56, 189, 248, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(61, 90, 128, 0.6);
+  color: var(--light-cyan);
+  border: 1px solid rgba(152, 193, 217, 0.3);
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   cursor: pointer;
@@ -274,16 +272,17 @@ body {
 }
 
 .controls button:hover {
-  background: rgba(56, 189, 248, 0.3);
+  background: rgba(61, 90, 128, 0.95);
 }
 
 .controls button.active {
-  background: rgba(56, 189, 248, 0.5);
-  border-color: rgba(56, 189, 248, 0.7);
+  background: var(--burnt-peach);
+  border-color: var(--burnt-peach);
+  color: var(--jet-black);
 }
 
 .controls label {
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(224, 251, 252, 0.75);
   font-size: 0.85rem;
   display: flex;
   align-items: center;
@@ -292,11 +291,11 @@ body {
 
 .controls input[type="range"] {
   width: 80px;
-  accent-color: rgba(56, 189, 248, 0.8);
+  accent-color: var(--burnt-peach);
 }
 
 .divider {
   width: 1px;
   height: 24px;
-  background: rgba(56, 189, 248, 0.2);
+  background: rgba(152, 193, 217, 0.25);
 }
