@@ -1,8 +1,4 @@
 :root {
-  --room-size: 400px;
-  --inner-size: 120px;
-  --rotation-duration: 20s;
-  
   --primary: #1a1a2e;
   --secondary: #16213e;
   --dark: #0f0f1a;
@@ -19,25 +15,58 @@
   box-sizing: border-box;
 }
 
+/* A wall's own share of its opacity: 0 while you hide it with its button. */
+@property --shown {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
 body {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   background: #0a0a0f;
   overflow: hidden;
   font-family: system-ui, -apple-system, sans-serif;
 }
 
+.back-link {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
+  padding: 8px 12px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* The space above the controls. The room is sized to fit it. */
 .scene {
-  perspective: 800px;
-  perspective-origin: 50% 50%;
-  width: 100vw;
-  height: 100vh;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+}
+
+/* Turning, the room is up to 1.41 times as wide and 1.55 times as tall as a wall. */
+.stage {
+  --room-size: min(400px, 62cqw, 58cqh);
+  --inner-size: calc(var(--room-size) * 0.3);
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  perspective: calc(var(--room-size) * 2);
 }
 
 .room {
@@ -45,11 +74,7 @@ body {
   width: var(--room-size);
   height: var(--room-size);
   transform-style: preserve-3d;
-  animation: rotate var(--rotation-duration) linear infinite;
-}
-
-.room.paused {
-  animation-play-state: paused;
+  animation: rotate 20s linear infinite;
 }
 
 @keyframes rotate {
@@ -77,11 +102,13 @@ body {
   backface-visibility: visible;
   border: 1px solid var(--accent);
   box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.5);
-  transition: opacity 0.5s ease;
+  /* --fade is set every frame by script.js, so walls between you and the cube clear away. */
+  opacity: calc(var(--fade, 1) * var(--shown));
+  transition: --shown 0.5s ease;
 }
 
 .wall.hidden {
-  opacity: 0;
+  --shown: 0;
   pointer-events: none;
 }
 
@@ -94,7 +121,7 @@ body {
 }
 
 .wall-label {
-  font-size: 1.5rem;
+  font-size: calc(var(--room-size) * 0.06);
   font-weight: 600;
   color: rgba(56, 189, 248, 0.4);
   text-transform: uppercase;
@@ -108,7 +135,7 @@ body {
     linear-gradient(var(--grid-color) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
     linear-gradient(180deg, var(--dark) 0%, var(--primary) 50%, var(--secondary) 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-size: 10% 10%, 10% 10%, 100% 100%;
 }
 
 /* Front wall */
@@ -118,7 +145,7 @@ body {
     linear-gradient(var(--grid-color) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
     linear-gradient(180deg, var(--secondary) 0%, var(--primary) 50%, var(--dark) 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-size: 10% 10%, 10% 10%, 100% 100%;
 }
 
 /* Left wall */
@@ -128,7 +155,7 @@ body {
     linear-gradient(var(--grid-color) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
     linear-gradient(90deg, var(--dark) 0%, var(--primary) 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-size: 10% 10%, 10% 10%, 100% 100%;
 }
 
 /* Right wall */
@@ -138,7 +165,7 @@ body {
     linear-gradient(var(--grid-color) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
     linear-gradient(-90deg, var(--dark) 0%, var(--primary) 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-size: 10% 10%, 10% 10%, 100% 100%;
 }
 
 /* Floor */
@@ -148,7 +175,7 @@ body {
     linear-gradient(var(--accent) 1px, transparent 1px),
     linear-gradient(90deg, var(--accent) 1px, transparent 1px),
     linear-gradient(180deg, var(--primary) 0%, var(--secondary) 50%, var(--primary) 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%;
+  background-size: 10% 10%, 10% 10%, 100% 100%;
 }
 
 /* Ceiling */
@@ -158,7 +185,7 @@ body {
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(180deg, var(--dark) 0%, var(--primary) 100%);
-  background-size: 60px 60px, 60px 60px, 100% 100%;
+  background-size: 15% 15%, 15% 15%, 100% 100%;
 }
 
 /* Inner cube (tesseract) */
@@ -170,7 +197,7 @@ body {
   top: 50%;
   transform: translate(-50%, -50%);
   transform-style: preserve-3d;
-  animation: inner-rotate var(--rotation-duration) linear infinite reverse;
+  animation: inner-rotate 20s linear infinite reverse;
 }
 
 @keyframes inner-rotate {
@@ -219,8 +246,8 @@ body {
 
 /* Controls */
 .controls {
-  position: fixed;
-  bottom: 2rem;
+  position: relative;
+  margin: 0.5rem 1rem 2rem;
   display: flex;
   gap: 1rem;
   align-items: center;

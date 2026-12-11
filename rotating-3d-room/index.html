@@ -8,60 +8,64 @@
   <script defer src="script.js"></script>
 </head>
 <body>
+  <a href="/" class="back-link">← Back</a>
+
   <div class="scene">
-    <div class="room">
-      <div class="wall back">
-        <div class="wall-content">
-          <span class="wall-label">BACK</span>
+    <div class="stage">
+      <div class="room">
+        <div class="wall back">
+          <div class="wall-content">
+            <span class="wall-label">BACK</span>
+          </div>
         </div>
-      </div>
-      
-      <div class="wall front">
-        <div class="wall-content">
-          <span class="wall-label">FRONT</span>
+        
+        <div class="wall front">
+          <div class="wall-content">
+            <span class="wall-label">FRONT</span>
+          </div>
         </div>
-      </div>
-      
-      <div class="wall left">
-        <div class="wall-content">
-          <span class="wall-label">LEFT</span>
+        
+        <div class="wall left">
+          <div class="wall-content">
+            <span class="wall-label">LEFT</span>
+          </div>
         </div>
-      </div>
-      
-      <div class="wall right">
-        <div class="wall-content">
-          <span class="wall-label">RIGHT</span>
+        
+        <div class="wall right">
+          <div class="wall-content">
+            <span class="wall-label">RIGHT</span>
+          </div>
         </div>
-      </div>
-      
-      <div class="wall floor">
-        <div class="wall-content">
-          <span class="wall-label">FLOOR</span>
+        
+        <div class="wall floor">
+          <div class="wall-content">
+            <span class="wall-label">FLOOR</span>
+          </div>
         </div>
-      </div>
-      
-      <div class="wall ceiling">
-        <div class="wall-content">
-          <span class="wall-label">CEILING</span>
+        
+        <div class="wall ceiling">
+          <div class="wall-content">
+            <span class="wall-label">CEILING</span>
+          </div>
         </div>
-      </div>
-      
-      <!-- Inner floating cube -->
-      <div class="inner-cube">
-        <div class="inner-face back"></div>
-        <div class="inner-face front"></div>
-        <div class="inner-face left"></div>
-        <div class="inner-face right"></div>
-        <div class="inner-face top"></div>
-        <div class="inner-face bottom"></div>
+        
+        <!-- Inner floating cube -->
+        <div class="inner-cube">
+          <div class="inner-face back"></div>
+          <div class="inner-face front"></div>
+          <div class="inner-face left"></div>
+          <div class="inner-face right"></div>
+          <div class="inner-face top"></div>
+          <div class="inner-face bottom"></div>
+        </div>
       </div>
     </div>
   </div>
-  
+
   <div class="controls">
     <button id="toggle-rotation">Pause</button>
     <label>
-      Speed: <input type="range" id="speed" min="5" max="60" value="20">
+      Speed <input type="range" id="speed" min="0.25" max="3" step="0.05" value="1">
     </label>
     <div class="divider"></div>
     <button data-wall="front">Front</button>

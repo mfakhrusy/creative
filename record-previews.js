@@ -65,23 +65,17 @@ const PIECES = {
     },
   },
 
-  // One full 20 second turn. The walls facing the viewer fade out, or they
-  // would hide the cube.
+  // One full 20 second turn. The page fades the walls facing the viewer itself.
   'rotating-3d-room': {
     size: [1020, 680], fps: 30, frames: 600, quality: 26,
-    hide: '.controls { display: none !important } .wall { transition: none !important }',
+    hide: '.controls, .back-link { display: none !important }',
     setup: () => {
       window.animations = document.getAnimations();
       animations.forEach(a => a.pause());
     },
     draw: i => {
       animations.forEach(a => { a.currentTime = i * 1000 / 30; });
-      const turned = i / 600 * 360;
-      ['front', 'left', 'back', 'right'].forEach((wall, k) => {
-        const away = Math.abs((turned - k * 90 + 540) % 360 - 180);   // 0 = facing the viewer
-        const t = Math.max(0, Math.min(1, (away - 60) / 25));
-        document.querySelector('.wall.' + wall).style.opacity = t * t * (3 - 2 * t);
-      });
+      nextFrame(i * 1000 / 30);
     },
   },
 
