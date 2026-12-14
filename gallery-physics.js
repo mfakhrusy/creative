@@ -91,7 +91,9 @@
 
     wireLayer.querySelector('.early')?.remove(); // see index.html
     const size = onPage(document.documentElement);
-    wireLayer.setAttribute('width', size.w);
+    // As wide as the screen, not a number of pixels: turning a phone back upright, a drawing
+    // still as wide as the screen was sideways would keep the page that wide too.
+    wireLayer.setAttribute('width', '100%');
     wireLayer.setAttribute('height', Math.max(size.h, floor));
     render();
   }

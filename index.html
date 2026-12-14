@@ -562,7 +562,7 @@
             drawing += `M${at.rope.join('L')}`;
           });
           wire.setAttribute('d', drawing);
-          wires.setAttribute('width', document.documentElement.clientWidth);
+          wires.setAttribute('width', '100%'); // see gallery-physics.js
           wires.setAttribute('height', document.body.offsetHeight);
         };
         place();
