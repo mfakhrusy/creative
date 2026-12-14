@@ -135,20 +135,56 @@
     const over = { x: p.nailAt.x, y: p.nailAt.y - NAIL_RADIUS };
     p.wireLength = Math.hypot(over.x - left.x, over.y - left.y) + Math.hypot(right.x - over.x, right.y - over.y);
 
-    // The rope you see starts out exactly where the wire is: up to the nail and down again.
-    p.rope = [];
-    for (let i = 0; i < ROPE_POINTS; i++) {
-      const t = (i / (ROPE_POINTS - 1)) * p.wireLength;
-      const firstHalf = Math.hypot(over.x - left.x, over.y - left.y);
-      const [from, to, s] =
-        t <= firstHalf ? [left, over, t / firstHalf] : [over, right, (t - firstHalf) / (p.wireLength - firstHalf)];
-      const x = from.x + (to.x - from.x) * s;
-      let y = from.y + (to.y - from.y) * s;
-      // Near the nail, lift the rope clear of it, or the piece across the top
-      // would cut through the nail and be pushed out underneath.
-      if (Math.abs(x - p.nailAt.x) < p.wireLength / (ROPE_POINTS - 1)) y = Math.min(y, p.nailAt.y - NAIL_RADIUS - 1.5);
-      p.rope.push({ x, y, oldX: x, oldY: y });
+    // The rope you see starts out where the wire is: up to the nail, over it, and down again.
+    p.rope = alongPath(drape(left, right, p.nailAt, NAIL_RADIUS + 1.5), ROPE_POINTS).map(({ x, y }) => ({
+      x,
+      y,
+      oldX: x,
+      oldY: y,
+    }));
+  }
+
+  // A wire lying over a nail: straight from each eye to where it touches the nail (a circle
+  // of `radius`), and around the top of the nail in between. It is never longer than the
+  // straight wire, so the rope starts out with its slack. (Lifting it over the nail any
+  // other way can make it too long: on a narrow screen, where the wire is short and steep,
+  // it then snaps tight on the first step, cuts through the nail, and the painting falls.)
+  function drape(left, right, nail, radius) {
+    // Where the wire from an eye touches the nail, as an angle around it: the upper of the two.
+    const touch = e => {
+      const towards = Math.atan2(e.y - nail.y, e.x - nail.x);
+      const spread = Math.acos(Math.min(1, radius / Math.hypot(e.x - nail.x, e.y - nail.y)));
+      const a = towards + spread;
+      const b = towards - spread;
+      return Math.sin(a) < Math.sin(b) ? a : b; // up is negative y
+    };
+    const from = touch(left);
+    let to = touch(right);
+    while (to < from) to += 2 * Math.PI; // around the top, clockwise on the screen
+    const arc = [];
+    for (let i = 0; i <= 8; i++) {
+      const angle = from + ((to - from) * i) / 8;
+      arc.push({ x: nail.x + radius * Math.cos(angle), y: nail.y + radius * Math.sin(angle) });
     }
+    return [left, ...arc, right];
+  }
+
+  // `count` points spread evenly along a path of points.
+  function alongPath(path, count) {
+    const lengths = path.slice(1).map((b, i) => Math.hypot(b.x - path[i].x, b.y - path[i].y));
+    const total = lengths.reduce((a, b) => a + b, 0);
+    const points = [];
+    let piece = 0;
+    let before = 0; // the length of the path before this piece
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * total;
+      while (piece < lengths.length - 1 && before + lengths[piece] < t) before += lengths[piece++];
+      const s = lengths[piece] ? Math.min(1, (t - before) / lengths[piece]) : 0;
+      const a = path[piece];
+      const b = path[piece + 1];
+      points.push({ x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s });
+    }
+    return points;
   }
 
   // A painting on its nail rubs against the wall, so it soon stops swinging.
