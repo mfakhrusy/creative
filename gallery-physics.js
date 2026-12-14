@@ -86,7 +86,7 @@
     });
     if (again) restore();
 
-    wireLayer.querySelector('.saved')?.remove(); // see index.html
+    wireLayer.querySelector('.early')?.remove(); // see index.html
     const size = onPage(document.documentElement);
     wireLayer.setAttribute('width', size.w);
     wireLayer.setAttribute('height', Math.max(size.h, floor));

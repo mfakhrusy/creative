@@ -4,11 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Creative Gallery</title>
-    <link href="./fonts/im-fell-dw-pica.css" rel="stylesheet" />
+    <link href="./fonts/federo.css" rel="stylesheet" />
     <script>
       // Unpack the font now, or Chrome only does so once it has text to draw.
-      document.fonts.load("1em 'IM Fell DW Pica'");
-      document.fonts.load("italic 1em 'IM Fell DW Pica'");
+      document.fonts.load('1em Federo');
     </script>
     <style>
       * {
@@ -28,7 +27,7 @@
         flex-direction: column;
         overflow-x: clip;
         color: #f0dfc0;
-        font-family: 'IM Fell DW Pica', Georgia, serif;
+        font-family: Federo, 'Gill Sans', sans-serif;
         background:
           radial-gradient(120% 900px at 50% 0, rgba(255, 190, 120, 0.13), transparent 70%),
           repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0 34px, transparent 34px 68px), #551a22;
@@ -49,7 +48,7 @@
         margin-top: 12px;
         color: #dcbfa0;
         font-size: 1.2rem;
-        font-style: italic;
+        text-wrap: balance;
       }
 
       .gallery {
@@ -503,43 +502,71 @@
     <footer id="footer"></footer>
     <button class="rehang" type="button" hidden>Hang them back</button>
     <script>
-      // The paintings are where you left them from the very first moment. gallery-physics.js
-      // saved that, but it can only start once everything has loaded, so until then this
-      // puts the paintings and their wires there. It has to be inline, above the other scripts.
+      // The paintings are on their wires, or where you left them, from the very first moment.
+      // gallery-physics.js can only start once everything has loaded, so until then this puts
+      // them there. It has to be inline, above the other scripts.
       (() => {
         let saved;
         try {
-          saved = JSON.parse(localStorage.getItem('gallery-paintings'));
+          saved = JSON.parse(localStorage.getItem('gallery-paintings')); // by gallery-physics.js
         } catch {
           /* no storage here */
         }
-        if (saved?.width !== innerWidth) return;
+        if (saved?.width !== innerWidth) saved = null;
 
-        const left = [...document.querySelectorAll('.project')]
-          .map(card => ({ painting: card.querySelector('.painting'), at: saved.pieces[card.getAttribute('href')] }))
-          .filter(({ at }) => at);
         const wires = document.querySelector('.wires');
         const wire = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        wire.classList.add('saved'); // gallery-physics.js removes it when it takes over
-        wire.setAttribute('d', left.map(({ at }) => (at.rope.length ? `M${at.rope.join('L')}` : '')).join(''));
+        wire.classList.add('early'); // gallery-physics.js removes it when it takes over
         wires.append(wire);
 
+        const onPage = el => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
+        };
+
+        // The wire of a painting that hangs still, the way the physics lets it settle: from
+        // each screw eye a slightly slack curve to the nail, with a short flat bit over it.
+        const hangingWire = card => {
+          const { x, y, w } = onPage(card.querySelector('.hanging'));
+          const nail = onPage(card.querySelector('.nail'));
+          const top = { x: nail.x + nail.w / 2, y: nail.y + nail.h / 2 - 4 };
+          const eye = y + 115;
+          const slack = 6.4 + 0.157 * (w * 0.28 - 6.5); // measured
+          const bend = (eye + top.y) / 2 + slack;
+          const left = x + w * 0.22;
+          const right = x + w * 0.78;
+          return (
+            `M${left} ${eye}Q${(left + top.x - 6.5) / 2} ${bend} ${top.x - 6.5} ${top.y}` +
+            `L${top.x + 6.5} ${top.y}Q${(right + top.x + 6.5) / 2} ${bend} ${right} ${eye}`
+          );
+        };
+
         const place = () => {
-          left.forEach(({ painting, at }) => {
+          let drawing = '';
+          document.querySelectorAll('.project').forEach(card => {
+            const painting = card.querySelector('.painting');
+            const at = saved?.pieces[card.getAttribute('href')];
+            if (!at) {
+              painting.style.transform = 'translate(0px, 3px)'; // the wire gives a little
+              drawing += hangingWire(card);
+              return;
+            }
             painting.style.transform = '';
-            const home = painting.getBoundingClientRect();
-            const x = at.x * 100 - (home.left + scrollX + home.width / 2);
-            const y = at.y * 100 - (home.top + scrollY + home.height / 2);
+            const home = onPage(painting);
+            const x = at.x * 100 - (home.x + home.w / 2);
+            const y = at.y * 100 - (home.y + home.h / 2);
             painting.style.transform = `translate(${x}px, ${y}px) rotate(${at.angle}rad)`;
             painting.style.zIndex = at.z || '';
+            drawing += `M${at.rope.join('L')}`;
           });
+          wire.setAttribute('d', drawing);
           wires.setAttribute('width', document.documentElement.clientWidth);
           wires.setAttribute('height', document.body.offsetHeight);
         };
         place();
-        document.querySelector('.rehang').hidden = false;
+        document.querySelector('.rehang').hidden = !saved;
 
-        // Their nails move a little when the font arrives, but the paintings shouldn't.
+        // In case the font is late after all, and everything moves a little.
         const observer = new ResizeObserver(() => {
           if (wire.isConnected) place();
           else observer.disconnect();
