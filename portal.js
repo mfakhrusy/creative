@@ -10,44 +10,78 @@
 // stays in front of the hole. Wherever the painting hangs, leans or lies, the
 // browser knows, so the flight always starts from there.
 //
+// Going back to the gallery, with the browser's back button or the piece's own back link,
+// is the same flight played backwards: the camera pulls out of the frame, and the piece
+// shrinks into the painting.
+//
 // Firefox can't do this between pages. It has its own flight, in portal-firefox.js, which
 // shares nothing with this one.
 
 (() => {
   const DURATION = 1500;
   const KEYFRAMES = 60;
+  const DISSOLVE = 500; // for the painting to turn into the real thing, and back
   const LONGEST_WAIT = 300; // for the piece to run smoothly, before setting off
+  const WARM_UP = 120; // flying out, for Chrome to draw all of the gallery before setting off
   const MARGIN = 1.2; // fly on until the opening is this much bigger than the screen, so the frame is out of sight
   const DEPTH = 1.25; // how much bigger than the opening the piece is at first: more looks further away
   const WALL = '#551a22'; // the wallpaper in index.html, to continue it past the edges of the gallery's picture
   const STRIPE = '#4d171f';
+  const WALL_FROM_AFAR = '#511920'; // the wallpaper, stripes and all, as one colour
 
   // The piece's controls, if it has any: <script src="../portal.js" data-controls=".controls">
   const controlsSelector = document.currentScript.dataset.controls;
 
+  // This file is in the gallery's folder.
+  const gallery = new URL('./', document.currentScript.src);
+  const pageOf = url => new URL(url, location.href).pathname.replace(/index\.html$/, '');
+  const isGallery = url => new URL(url, location.href).origin === gallery.origin && pageOf(url) === gallery.pathname;
+  const inGallery = isGallery(location.href);
+
   const supported = 'CSSViewTransitionRule' in window && 'onpageswap' in window && 'onpagereveal' in window;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+  // A piece's back link goes back in history when you came from the gallery, like the
+  // browser's back button: to the same gallery, scrolled where it was. In Firefox, where the
+  // piece is inside the gallery (portal-firefox.js), that is the only way back to it.
+  addEventListener('click', e => {
+    const link = e.target.closest?.('a[href]');
+    if (inGallery || !link || !isGallery(link.href) || e.defaultPrevented) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!document.referrer || !isGallery(document.referrer) || history.length < 2) return;
+    e.preventDefault();
+    history.back();
+  });
+
+  // In the gallery, .through is on the painting you fly through, and the html element is
+  // .returning while you fly out of a piece back into it. The pictures the browser takes are
+  // the other way around then: the gallery is the new one, the piece the old one.
   const style = document.createElement('style');
   style.textContent = `
     @view-transition { navigation: auto; }
 
     /* The frame and the picture are layers of their own, so what is left is the shadow. */
-    .entering .painting { view-transition-name: portal-shadow; }
-    .entering .frame { view-transition-name: portal-frame; }
-    .entering .picture { view-transition-name: portal-picture; }
-    body:has(.entering) .rehang { visibility: hidden; }
+    .through .painting { view-transition-name: portal-shadow; }
+    .through .frame { view-transition-name: portal-frame; }
+    .through .picture { view-transition-name: portal-picture; }
+    body:has(.through) .rehang { visibility: hidden; }
 
     ::view-transition { background: #10151c; }
+    /* Flying out, the gallery is drawn live, and Chrome only draws the part you can see. As
+       the camera pulls back, what comes into view is empty for a moment before it is drawn.
+       Then it should look like the wall, not like a hole. */
+    :root.returning::view-transition { background: ${WALL_FROM_AFAR}; }
     ::view-transition-group(*),
     ::view-transition-old(*),
     ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
-    ::view-transition-old(root) {
+    :root:not(.returning)::view-transition-old(root),
+    :root.returning::view-transition-new(root) {
       z-index: 1;
       /* More wallpaper all around, 60 stripes of it so that they line up. */
       border-image: repeating-linear-gradient(90deg, ${STRIPE} 0 34px, ${WALL} 34px 68px) fill 0 / 0 / 2040px;
     }
-    ::view-transition-old(portal-frame) { height: 100%; }
+    ::view-transition-old(portal-frame),
+    ::view-transition-new(portal-frame) { height: 100%; }
     ::view-transition-group(portal-shadow) { z-index: 1; }
     ::view-transition-group(portal-picture) { z-index: 2; }
     ::view-transition-group(portal-frame) { z-index: 3; background: 0 0 / 100% 100% no-repeat; will-change: transform; }
@@ -152,35 +186,51 @@
     }
   });
 
-  // ---- Leaving the gallery ----
+  // ---- Leaving a page ----
 
   addEventListener('pageswap', e => {
     if (!e.viewTransition) return;
-    const to = e.activation?.entry?.url;
-    const card = [...document.querySelectorAll('.project')].find(c => c.href === to);
-    if (!card || reducedMotion.matches) {
+    const skip = () => {
       e.viewTransition.ready.catch(() => {}); // skipping is not an error
       e.viewTransition.skipTransition();
+    };
+    const to = e.activation?.entry?.url;
+    if (!to || reducedMotion.matches) return skip();
+
+    // A piece, going back to the gallery. The gallery flies you out, and needs to know which
+    // piece this was, and where its middle is.
+    if (!inGallery) {
+      if (!isGallery(to)) return skip();
+      const controls = controlsSelector && document.querySelector(controlsSelector);
+      try {
+        sessionStorage.setItem(
+          'portal-back',
+          JSON.stringify({ piece: location.href, controlsTop: controls ? controls.getBoundingClientRect().top : null }),
+        );
+      } catch {
+        skip(); // no storage here, so the gallery wouldn't know where to fly out from
+      }
       return;
     }
+
+    // The gallery, going into a piece.
+    const card = [...document.querySelectorAll('.project')].find(c => c.href === to);
+    if (!card) return skip();
     try {
       sessionStorage.setItem('portal-frame', largePhoto(card.querySelector('.frame')));
     } catch {
       /* no storage here: the frame gets a bit blurry */
     }
-    card.classList.add('entering');
-    const done = () => card.classList.remove('entering');
+    card.classList.add('through');
+    const done = () => card.classList.remove('through');
     e.viewTransition.finished.then(done, done); // the page may be shown again, with the back button
   });
 
-  // ---- Arriving in the piece ----
+  // ---- The flight ----
 
-  // The large photo of the frame, decoded. Null if there is none.
-  async function loadPhoto() {
+  // A photo, decoded. Null if it can't be.
+  async function decodePhoto(src) {
     try {
-      const src = sessionStorage.getItem('portal-frame');
-      if (!src) return null;
-      sessionStorage.removeItem('portal-frame');
       const photo = new Image();
       photo.src = src;
       await photo.decode();
@@ -189,7 +239,6 @@
       return null; // the browser's picture of the frame stays, just not as sharp
     }
   }
-  let photoLoading = loadPhoto(); // right away: decoding takes a while
 
   // Starting up a piece keeps the computer busy for a moment, and the flight would
   // stutter. Resolves once a few frames in a row were on time.
@@ -206,21 +255,18 @@
       requestAnimationFrame(check);
     });
 
-  let revealed = false;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-  addEventListener('pagereveal', async e => {
-    if (!e.viewTransition) return;
-    if (revealed) photoLoading = loadPhoto(); // this page was kept, and is shown again
-    revealed = true;
-    try {
-      await e.viewTransition.ready;
-    } catch {
-      return; // skipped: the piece is just there
-    }
+  // Flies through the frame, once the browser has its pictures of both pages.
+  // `out`: backwards, out of the piece and into the gallery.
+  // `controlsTop`: where the piece's controls start on the screen, if it has any.
+  // `photoLoading`: the large photo of the frame, or null.
+  async function fly(transition, { out, controlsTop, photoLoading }) {
     const root = document.documentElement;
+    const galleryPicture = out ? 'new' : 'old';
+    const piecePicture = out ? 'old' : 'new';
 
-    // Where a layer was in the gallery, as a matrix from its own top left corner.
+    // Where a layer is in the gallery, as a matrix from its own top left corner.
     const layer = name => {
       const css = getComputedStyle(root, `::view-transition-group(${name})`);
       const [ox, oy] = css.transformOrigin.split(' ').map(parseFloat);
@@ -236,15 +282,21 @@
     const at = (x, y) => matrix.transformPoint({ x, y });
     const centre = at(w / 2, h / 2);
     // Where the middle of the piece is: above its controls, if it has any.
-    const controls = controlsSelector && document.querySelector(controlsSelector);
-    const focus = { x: screen.w / 2, y: (controls ? controls.getBoundingClientRect().top : screen.h) / 2 };
+    const focus = { x: screen.w / 2, y: (controlsTop ?? screen.h) / 2 };
     const hole = { x: centre.x, y: centre.y, w, h, angle: Math.atan2(matrix.b, matrix.a) };
     const { wall, piece } = flight(hole, screen, focus);
 
-    // Everything waits at its first frame, which looks just like the gallery did.
+    // Everything waits at its first frame, which looks just like the page you left. Going out,
+    // the flight runs backwards.
     const waiting = [];
     const animate = (pseudoElement, keyframes, options) => {
-      const animation = root.animate(keyframes, { duration: DURATION, fill: 'both', pseudoElement, ...options });
+      const animation = root.animate(keyframes, {
+        duration: DURATION,
+        fill: 'both',
+        direction: out ? 'reverse' : 'normal',
+        pseudoElement,
+        ...options,
+      });
       animation.pause();
       waiting.push(animation);
     };
@@ -254,10 +306,10 @@
     const far = 10 * Math.max(screen.w, screen.h);
     const outside = [at(0, 0), at(w, 0), at(w, h), at(0, h), at(0, 0)].map(p => `${p.x}px ${p.y}px`);
     const clipPath = `polygon(evenodd, ${-far}px ${-far}px, ${far}px ${-far}px, ${far}px ${far}px, ${-far}px ${far}px, ${-far}px ${-far}px, ${outside})`;
-    animate('::view-transition-old(root)', { clipPath: [clipPath, clipPath] });
-    move('::view-transition-old(root)', wall);
+    animate(`::view-transition-${galleryPicture}(root)`, { clipPath: [clipPath, clipPath] });
+    move(`::view-transition-${galleryPicture}(root)`, wall);
 
-    move('::view-transition-new(root)', piece);
+    move(`::view-transition-${piecePicture}(root)`, piece);
     const moveLayer = (name, { matrix }) =>
       move(
         `::view-transition-group(${name})`,
@@ -276,32 +328,139 @@
       transform: wall.map(transform => `${transform} ${frame.matrix} scale(${1 / big})`),
     });
 
-    // The painting dissolves into the real thing. This doesn't wait, so that a click does
-    // something right away: the portal opens, and then you fly in.
-    root.animate(
-      { opacity: [1, 0] },
-      { duration: 500, easing: 'ease', fill: 'both', pseudoElement: '::view-transition-old(portal-picture)' },
-    );
+    if (out) {
+      // The piece turns back into the painting, at the very end.
+      animate(
+        '::view-transition-new(portal-picture)',
+        { opacity: [0, 1] },
+        { duration: DISSOLVE, delay: DURATION - DISSOLVE, easing: 'ease', direction: 'normal' },
+      );
+    } else {
+      // The painting dissolves into the real thing. This doesn't wait, so that a click does
+      // something right away: the portal opens, and then you fly in.
+      root.animate(
+        { opacity: [1, 0] },
+        { duration: DISSOLVE, easing: 'ease', fill: 'both', pseudoElement: '::view-transition-old(portal-picture)' },
+      );
+    }
 
     // The large photo goes behind the browser's picture of the frame, in the same layer so
-    // that they can't come apart, and then that picture fades away.
-    const photoShown = photoLoading.then(photo => {
-      if (!photo) return;
+    // that they can't come apart. Going in, that picture fades away once the photo is there.
+    // Going out, it is hidden until the very end, where it is as sharp as the photo.
+    const photoShown = Promise.resolve(photoLoading).then(photo => {
+      const late = waiting.length === 0; // the flight has left
+      if (!photo || (out && late)) return;
       const image = `url("${photo.src}")`;
       const layer = { pseudoElement: '::view-transition-group(portal-frame)', duration: 1, fill: 'both' };
       root.animate({ backgroundImage: [image, image] }, layer);
+      if (out) {
+        animate(
+          '::view-transition-new(portal-frame)',
+          { opacity: [0, 0, 1], offset: [0, 0.95, 1] },
+          { direction: 'normal' },
+        );
+        return;
+      }
       const fade = { pseudoElement: '::view-transition-old(portal-frame)', duration: 150, delay: 50, fill: 'both' };
       const fading = root.animate({ opacity: [1, 0] }, fade);
-      if (waiting.length === 0) return; // it came late, and the flight has left
+      if (late) return;
       fading.pause();
       waiting.push(fading);
     });
 
-    await Promise.race([photoShown.then(smoothFrames), wait(LONGEST_WAIT)]);
+    // Flying out, the gallery is drawn live, and Chrome only draws what you can see of it: at
+    // first a small part, enlarged. Pulling back would show what isn't drawn yet as holes for
+    // a moment. So while waiting, the whole gallery is on the screen, unzoomed and almost
+    // invisible over the piece (Chrome doesn't draw what is hidden), to have it all drawn.
+    const warmUp =
+      out &&
+      root.animate(
+        { transform: ['none', 'none'], clipPath: ['none', 'none'], opacity: [0.01, 0.01] },
+        { pseudoElement: '::view-transition-new(root)', duration: LONGEST_WAIT, fill: 'both' },
+      );
+    const ready = photoShown.then(smoothFrames);
+    await Promise.race([out ? Promise.all([ready, wait(WARM_UP)]) : ready, wait(LONGEST_WAIT)]);
+    if (warmUp) warmUp.cancel();
     const now = document.timeline.currentTime;
     waiting.splice(0).forEach(animation => {
       animation.startTime = now; // all in step
     });
+  }
+
+  // ---- Arriving in a piece ----
+
+  // The large photo of the frame you came through, which the gallery left. Null if there is none.
+  async function photoFromGallery() {
+    let src = null;
+    try {
+      src = sessionStorage.getItem('portal-frame');
+      sessionStorage.removeItem('portal-frame');
+    } catch {
+      /* no storage here */
+    }
+    return src ? decodePhoto(src) : null;
+  }
+  let photoLoading = inGallery ? null : photoFromGallery(); // right away: decoding takes a while
+  let revealed = false;
+
+  addEventListener('pagereveal', async e => {
+    if (!e.viewTransition || inGallery) return;
+    if (revealed) photoLoading = photoFromGallery(); // this page was kept, and is shown again
+    revealed = true;
+    try {
+      await e.viewTransition.ready;
+    } catch {
+      return; // skipped: the piece is just there
+    }
+    const controls = controlsSelector && document.querySelector(controlsSelector);
+    const controlsTop = controls ? controls.getBoundingClientRect().top : null;
+    fly(e.viewTransition, { out: false, controlsTop, photoLoading });
+  });
+
+  // ---- Back in the gallery ----
+
+  addEventListener('pagereveal', async e => {
+    if (!e.viewTransition || !inGallery) return;
+    const transition = e.viewTransition;
+    let back = null;
+    try {
+      back = JSON.parse(sessionStorage.getItem('portal-back'));
+      sessionStorage.removeItem('portal-back');
+    } catch {
+      /* no storage here */
+    }
+    // Two layers with the same name would stop the flight, so only this painting may have them.
+    document.querySelectorAll('.through').forEach(card => card.classList.remove('through'));
+    const card = back && [...document.querySelectorAll('.project')].find(c => pageOf(c.href) === pageOf(back.piece));
+    if (!card || reducedMotion.matches) {
+      transition.ready.catch(() => {}); // skipping is not an error
+      transition.skipTransition();
+      return;
+    }
+
+    // Coming back with the piece's link, the gallery is new and at the top, and the painting
+    // may be further down.
+    const picture = card.querySelector('.picture').getBoundingClientRect();
+    if (picture.top < 0 || picture.bottom > innerHeight) {
+      card.querySelector('.painting').scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+
+    const root = document.documentElement;
+    card.classList.add('through');
+    root.classList.add('returning');
+    const done = () => {
+      card.classList.remove('through');
+      root.classList.remove('returning');
+    };
+    transition.finished.then(done, done);
+
+    const photoLoading = decodePhoto(largePhoto(card.querySelector('.frame')));
+    try {
+      await transition.ready;
+    } catch {
+      return; // skipped: the gallery is just there
+    }
+    fly(transition, { out: true, controlsTop: back.controlsTop, photoLoading });
   });
 
   // ---- A piece that portal-firefox.js opened inside the gallery ----

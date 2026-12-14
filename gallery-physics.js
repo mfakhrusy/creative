@@ -27,6 +27,9 @@
   const YANK = 3; // pull the wire this many times tighter than the painting's weight and it comes off the nail
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // While you fly back out of a piece (portal.js), the browser draws the gallery live, much
+  // enlarged, and anything that moves makes it flicker. So nothing moves until you're back.
+  const returning = () => document.documentElement.classList.contains('returning');
   const wireLayer = document.querySelector('.wires');
   const rehangButton = document.querySelector('.rehang');
 
@@ -424,7 +427,7 @@
     owed = Math.min(owed + (now - last) / 1000, 0.05);
     last = now;
     const wasMoving = moving;
-    const hidden = document.body.classList.contains('inside'); // a piece is open in front, see portal-firefox.js
+    const hidden = document.body.classList.contains('inside') || returning(); // a piece is open in front, see portal-firefox.js
     moving = Boolean(world && !hidden && (drag || pieces.some(p => p.body.isAwake())));
     if (wasMoving && !moving) save(); // everything has come to rest
     if (!moving) {
@@ -523,7 +526,7 @@
 
     // Brushing past a painting that hangs still sets it swinging a little.
     p.card.addEventListener('pointerenter', e => {
-      if (reducedMotion || !world || e.pointerType !== 'mouse' || drag || !p.hooked) return;
+      if (reducedMotion || !world || e.pointerType !== 'mouse' || drag || !p.hooked || returning()) return;
       p.body.applyAngularImpulse(p.body.getInertia() * 0.25 * (Math.random() < 0.5 ? -1 : 1), true);
     });
   });
@@ -596,6 +599,7 @@
         traceFrame(p);
         await new Promise(resolve => setTimeout(resolve));
       }
+      while (returning()) await new Promise(resolve => requestAnimationFrame(resolve));
       build();
       requestAnimationFrame(t => {
         last = t;

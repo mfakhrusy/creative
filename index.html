@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Creative Gallery</title>
     <link href="./fonts/federo.css" rel="stylesheet" />
+    <!-- Not drawn before the paintings are in place (#placed), also when you fly back in from a piece (portal.js). -->
+    <link rel="expect" href="#placed" blocking="render" />
     <script>
       // Unpack the font now, or Chrome only does so once it has text to draw.
       document.fonts.load('1em Federo');
@@ -501,7 +503,7 @@
     --></main>
     <footer id="footer"></footer>
     <button class="rehang" type="button" hidden>Hang them back</button>
-    <script>
+    <script id="placed">
       // The paintings are on their wires, or where you left them, from the very first moment.
       // gallery-physics.js can only start once everything has loaded, so until then this puts
       // them there. It has to be inline, above the other scripts.
@@ -586,7 +588,8 @@
         let active = false;
 
         const play = () => {
-          if (active) return;
+          // Not while you fly back in from a piece (portal.js): it would flicker.
+          if (active || document.documentElement.classList.contains('returning')) return;
           active = true;
           video.currentTime = 0;
           video.play().catch(() => {}); // leaving early cancels play(), which is fine
@@ -607,6 +610,7 @@
           if (card.matches(':focus-visible')) play();
         });
         card.addEventListener('blur', stop);
+        addEventListener('pagehide', stop); // so that it isn't stuck halfway when you come back
       });
     </script>
     <script src="./vendor/planck.min.js"></script>

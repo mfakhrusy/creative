@@ -207,7 +207,7 @@
   const body = document.body;
   const galleryTitle = document.title;
   let portal = null; // the window with the piece, while there is one
-  let flyingFrame = null; // the large photo, during the flight
+  let trip = null; // the flight through the frame of that piece, while there is one
 
   // Loads the piece, unseen and at its full size, while the gallery is still there.
   async function load(url) {
@@ -242,7 +242,9 @@
     return { x: screen.w / 2, y: (controls ? controls.getBoundingClientRect().top : screen.h) / 2 };
   }
 
-  function fly(card, photo) {
+  // Sets off: puts everything where it is at the start of the flight, which looks just like
+  // the gallery. Returns the trip, which `travel` moves along.
+  function takeOff(card, photo) {
     const opening = portal;
     const iframe = opening.firstChild;
     freezeWires();
@@ -261,14 +263,13 @@
     const frame = locate(card.querySelector('.frame'), angle);
     const at = flight(picture, screen, focusOf(iframe, screen));
 
-    opening.style.width = `${picture.w}px`;
-    opening.style.height = `${picture.h}px`;
     // As large as the photo, and shrunk, so that it only grows to its normal size.
     const big = Math.max(1, LARGE / (frame.w * devicePixelRatio));
     photo.style.width = `${frame.w * big}px`;
     photo.style.height = `${frame.h * big}px`;
     const shrunk = frame.matrix.scale(1 / big);
 
+    // Where everything is after flying in for `elapsed` milliseconds.
     const place = elapsed => {
       const { camera, piece } = at(clamp(elapsed / DURATION));
       const seenThrough = camera.multiply(picture.matrix);
@@ -282,44 +283,61 @@
       photo.style.transform = camera.multiply(shrunk);
     };
 
-    place(0);
+    const trip = { opening, photo, picture, screen, place, elapsed: 0, direction: 1, running: null };
+    show(trip);
     opening.classList.remove('loading');
-    flyingFrame = photo;
-    root.append(photo);
+    return trip;
+  }
 
-    return new Promise(resolve => {
-      let elapsed = 0;
+  // The flight on the screen: the window over the painting, and the large photo of the frame.
+  function show(trip) {
+    root.classList.add('flying');
+    trip.opening.style.width = `${trip.picture.w}px`;
+    trip.opening.style.height = `${trip.picture.h}px`;
+    trip.place(trip.elapsed);
+    root.append(trip.photo);
+  }
+
+  // Flies in (1) or out (-1), on from wherever the flight is, so that it can turn back
+  // halfway. Resolves with the way it went once it reaches either end, or 0 if you left.
+  function travel(direction) {
+    const current = trip;
+    current.direction = direction;
+    current.running ??= new Promise(resolve => {
       let last = null;
       const step = now => {
-        if (portal !== opening) return; // you went back already
-        if (last !== null) elapsed += Math.min(now - last, LONGEST_STEP);
+        if (trip !== current) return resolve(0);
+        if (last !== null) current.elapsed += current.direction * Math.min(now - last, LONGEST_STEP);
         last = now;
-        place(elapsed);
-        if (elapsed < DURATION) requestAnimationFrame(step);
-        else resolve();
+        current.elapsed = Math.max(0, Math.min(DURATION, current.elapsed));
+        current.place(current.elapsed);
+        if (current.elapsed === (current.direction > 0 ? DURATION : 0)) {
+          current.running = null;
+          resolve(current.direction);
+        } else requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     });
+    return current.running;
   }
 
-  // The piece has the screen to itself.
+  // The piece has the screen to itself. The frozen wires stay, hidden, for the way back.
   function land() {
     const iframe = portal.firstChild;
     root.classList.remove('flying');
     body.style.transform = '';
     portal.style.cssText = 'width: 100vw; height: 100vh';
     iframe.style.transform = '';
-    flyingFrame.remove();
-    thawWires();
+    trip.photo.remove();
     iframe.focus(); // for pieces that listen to the keyboard
   }
 
-  // Back to the gallery, also when you are still on your way.
+  // Back in the gallery.
   function leave() {
     portal?.remove();
     portal = null;
-    flyingFrame?.remove();
-    flyingFrame = null;
+    trip?.photo.remove();
+    trip = null;
     thawWires();
     root.classList.remove('flying');
     body.classList.remove('inside');
@@ -358,12 +376,24 @@
     document.querySelectorAll('.project-video').forEach(video => video.pause());
     history.pushState({ piece: true }, '', card.href);
     document.title = opening.firstChild.contentDocument?.title || galleryTitle;
-    await fly(card, photo);
-    land();
+    trip = takeOff(card, photo);
+    if ((await travel(1)) > 0) land();
   });
 
-  addEventListener('popstate', e => {
-    if (e.state?.piece) location.reload(); // forward again: just open its page
-    else leave();
+  // Back, with the browser's button or the piece's own link (portal.js): the same flight
+  // backwards, out of the piece and into the painting.
+  addEventListener('popstate', async e => {
+    if (e.state?.piece) {
+      location.reload(); // forward again: just open its page
+      return;
+    }
+    const current = trip;
+    const sameScreen = current && root.clientWidth === current.screen.w && root.clientHeight === current.screen.h;
+    if (!sameScreen) {
+      leave(); // the gallery isn't where it was, so there's nowhere to fly to
+      return;
+    }
+    if (!current.running) show(current); // it had landed
+    if ((await travel(-1)) < 0) leave();
   });
 })();
