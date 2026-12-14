@@ -501,7 +501,7 @@
       </div>
     </a>
     --></main>
-    <footer id="footer"></footer>
+    <footer id="footer"><a href="https://fahru.me">fahru.me</a></footer>
     <button class="rehang" type="button" hidden>Hang them back</button>
     <script id="placed">
       // The paintings are on their wires, or where you left them, from the very first moment.
@@ -578,9 +578,11 @@
       })();
     </script>
     <script>
-      const host = window.location.hostname;
-      const mainSite = host.includes('fakhrusy.com') ? 'fakhrusy.com' : 'fahru.me';
-      document.getElementById('footer').innerHTML = `<a href="https://${mainSite}">${mainSite}</a>`;
+      // The link is in the footer from the start, so that the page is never shorter than it
+      // will be: flying back to the bottom painting, it would end up a little off.
+      if (location.hostname.includes('fakhrusy.com')) {
+        document.getElementById('footer').innerHTML = '<a href="https://fakhrusy.com">fakhrusy.com</a>';
+      }
 
       // Hovering a card (or reaching it with the keyboard) plays a clip of the piece over its image.
       document.querySelectorAll('.project').forEach(card => {
